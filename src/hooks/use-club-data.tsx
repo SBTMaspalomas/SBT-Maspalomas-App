@@ -16,11 +16,11 @@ export function useClubData() {
         console.error("useClubData: error cargando equipos", teamsError);
       } else if (teams) {
         clubStore.set((s) => {
-          s.teams = teams.map(t => ({
+          s.teams = teams.map((t) => ({
             id: t.id,
             name: t.name,
             category: t.category || "",
-            coachId: "" // Se podría vincular con coach_teams
+            coachId: "", // Se podría vincular con coach_teams
           }));
         });
       }
@@ -32,7 +32,7 @@ export function useClubData() {
           console.error("useClubData: error cargando jugadores", playersError);
         } else if (players) {
           clubStore.set((s) => {
-            s.players = players.map(p => {
+            s.players = players.map((p) => {
               const fullName = p.full_name ?? "";
               const parts = fullName.split(" ");
               return {
@@ -49,7 +49,7 @@ export function useClubData() {
                 auth_medical: true,
                 docStatus: "approved",
                 payments: [],
-                attendance: {}
+                attendance: {},
               };
             });
           });
@@ -62,13 +62,13 @@ export function useClubData() {
         console.error("useClubData: error cargando eventos", eventsError);
       } else if (events) {
         clubStore.set((s) => {
-          s.announcements = events.map(e => {
+          s.announcements = events.map((e) => {
             const ts = e.event_date ? new Date(e.event_date).getTime() : Date.now();
             return {
               id: e.id,
               title: e.title,
               body: e.description || "",
-              at: Number.isNaN(ts) ? Date.now() : ts
+              at: Number.isNaN(ts) ? Date.now() : ts,
             };
           });
         });
@@ -78,7 +78,8 @@ export function useClubData() {
     loadData();
 
     // Suscripciones Realtime (opcional por ahora)
-    const channel = supabase.channel("schema-db-changes")
+    const channel = supabase
+      .channel("schema-db-changes")
       .on("postgres_changes", { event: "*", schema: "public" }, () => loadData())
       .subscribe();
 

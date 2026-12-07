@@ -178,7 +178,7 @@ function ManualAdd({ teams, onDone }: { teams: TeamRow[]; onDone: () => void }) 
           .from("player_teams")
           .insert({ player_id: data.id, team_id: teamId })
           .then(({ error: e }) => {
-          if (e && e.code !== "23505") throw e; // ignora duplicado
+            if (e && e.code !== "23505") throw e; // ignora duplicado
           });
       }
       toast.success(`Jugador "${fullName}" añadido`);
@@ -385,9 +385,9 @@ function CsvStructureHelp({ teams }: { teams: TeamRow[] }) {
         <Download className="mr-2 h-4 w-4" /> Descargar plantilla CSV
       </Button>
       <p className="text-xs text-muted-foreground">
-        Tras importar los jugadores, ve a <span className="font-semibold text-foreground">Cuentas de
-        familias</span> para generar en bloque los usuarios y contraseñas temporales de sus
-        padres/tutores.
+        Tras importar los jugadores, ve a{" "}
+        <span className="font-semibold text-foreground">Cuentas de familias</span> para generar en
+        bloque los usuarios y contraseñas temporales de sus padres/tutores.
       </p>
     </div>
   );

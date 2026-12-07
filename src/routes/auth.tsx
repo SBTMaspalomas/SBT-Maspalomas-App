@@ -11,7 +11,17 @@ import { toast, Toaster } from "sonner";
 import { Eye, EyeOff } from "lucide-react";
 import { useLogoUrl } from "@/hooks/use-branding";
 
-function PasswordInput({ id, value, onChange, minLength }: { id: string; value: string; onChange: (v: string) => void; minLength?: number }) {
+function PasswordInput({
+  id,
+  value,
+  onChange,
+  minLength,
+}: {
+  id: string;
+  value: string;
+  onChange: (v: string) => void;
+  minLength?: number;
+}) {
   const [show, setShow] = useState(false);
   return (
     <div className="relative">
@@ -78,7 +88,8 @@ function AuthPage() {
     e.preventDefault();
     setLoading(true);
     const { error } = await supabase.auth.signUp({
-      email, password,
+      email,
+      password,
       options: {
         emailRedirectTo: `${window.location.origin}/`,
         data: { first_name: firstName, last_name: lastName, full_name: `${firstName} ${lastName}` },
@@ -107,8 +118,14 @@ function AuthPage() {
 
   const onGoogle = async () => {
     setLoading(true);
-    const res = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
-    if (res.error) { setLoading(false); toast.error("No se pudo iniciar sesión con Google"); return; }
+    const res = await lovable.auth.signInWithOAuth("google", {
+      redirect_uri: window.location.origin,
+    });
+    if (res.error) {
+      setLoading(false);
+      toast.error("No se pudo iniciar sesión con Google");
+      return;
+    }
     if (res.redirected) return;
     navigate({ to: "/" });
   };
@@ -118,20 +135,41 @@ function AuthPage() {
       <Toaster theme="dark" position="top-center" />
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center space-y-2">
-          <img src={logoUrl} alt="SBT Maspalomas" className="mx-auto h-16 w-16 rounded-full object-cover" />
+          <img
+            src={logoUrl}
+            alt="SBT Maspalomas"
+            className="mx-auto h-16 w-16 rounded-full object-cover"
+          />
           <h1 className="text-2xl font-black uppercase tracking-wider">SBT Maspalomas</h1>
           <p className="text-sm text-muted-foreground">El Baloncesto en el Sur · Gran Canaria</p>
         </div>
 
         {mode === "forgot" ? (
-          <form onSubmit={onForgot} className="space-y-4 rounded-2xl border border-border bg-surface p-5">
+          <form
+            onSubmit={onForgot}
+            className="space-y-4 rounded-2xl border border-border bg-surface p-5"
+          >
             <h2 className="font-semibold">Recuperar contraseña</h2>
             <div className="space-y-2">
               <Label htmlFor="fe">Email</Label>
-              <Input id="fe" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+              <Input
+                id="fe"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
             </div>
-            <Button type="submit" className="w-full" disabled={loading}>Enviar enlace</Button>
-            <button type="button" onClick={() => setMode("login")} className="block w-full text-xs text-muted-foreground hover:text-foreground">← Volver</button>
+            <Button type="submit" className="w-full" disabled={loading}>
+              Enviar enlace
+            </Button>
+            <button
+              type="button"
+              onClick={() => setMode("login")}
+              className="block w-full text-xs text-muted-foreground hover:text-foreground"
+            >
+              ← Volver
+            </button>
           </form>
         ) : (
           <Tabs value={mode} onValueChange={(v) => setMode(v as "login" | "signup")}>
@@ -141,44 +179,88 @@ function AuthPage() {
             </TabsList>
 
             <TabsContent value="login">
-              <form onSubmit={onLogin} className="space-y-4 rounded-2xl border border-border bg-surface p-5">
+              <form
+                onSubmit={onLogin}
+                className="space-y-4 rounded-2xl border border-border bg-surface p-5"
+              >
                 <div className="space-y-2">
                   <Label htmlFor="le">Email o usuario</Label>
-                  <Input id="le" type="text" autoCapitalize="none" autoCorrect="off" required value={email} onChange={(e) => setEmail(e.target.value)} />
+                  <Input
+                    id="le"
+                    type="text"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="lp">Contraseña</Label>
                   <PasswordInput id="lp" value={password} onChange={setPassword} />
                 </div>
-                <Button type="submit" className="w-full" disabled={loading}>Entrar</Button>
+                <Button type="submit" className="w-full" disabled={loading}>
+                  Entrar
+                </Button>
                 <div className="flex items-center justify-between text-xs">
-                  <button type="button" onClick={() => setMode("forgot")} className="text-muted-foreground hover:text-foreground">¿Olvidaste tu contraseña?</button>
+                  <button
+                    type="button"
+                    onClick={() => setMode("forgot")}
+                    className="text-muted-foreground hover:text-foreground"
+                  >
+                    ¿Olvidaste tu contraseña?
+                  </button>
                 </div>
               </form>
             </TabsContent>
 
             <TabsContent value="signup">
-              <form onSubmit={onSignup} className="space-y-4 rounded-2xl border border-border bg-surface p-5">
-                <p className="text-xs text-muted-foreground">El registro público crea una cuenta de <span className="font-semibold text-primary">Padre / Tutor</span>. Las cuentas de administrador y entrenador las gestiona el club.</p>
+              <form
+                onSubmit={onSignup}
+                className="space-y-4 rounded-2xl border border-border bg-surface p-5"
+              >
+                <p className="text-xs text-muted-foreground">
+                  El registro público crea una cuenta de{" "}
+                  <span className="font-semibold text-primary">Padre / Tutor</span>. Las cuentas de
+                  administrador y entrenador las gestiona el club.
+                </p>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
                     <Label htmlFor="sfn">Nombre</Label>
-                    <Input id="sfn" required value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+                    <Input
+                      id="sfn"
+                      required
+                      value={firstName}
+                      onChange={(e) => setFirstName(e.target.value)}
+                    />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="sln">Apellidos</Label>
-                    <Input id="sln" required value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                    <Input
+                      id="sln"
+                      required
+                      value={lastName}
+                      onChange={(e) => setLastName(e.target.value)}
+                    />
                   </div>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="se">Email</Label>
-                  <Input id="se" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+                  <Input
+                    id="se"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="sp">Contraseña</Label>
                   <PasswordInput id="sp" value={password} onChange={setPassword} minLength={8} />
                 </div>
-                <Button type="submit" className="w-full" disabled={loading}>Crear cuenta</Button>
+                <Button type="submit" className="w-full" disabled={loading}>
+                  Crear cuenta
+                </Button>
               </form>
             </TabsContent>
           </Tabs>
@@ -194,7 +276,6 @@ function AuthPage() {
             </Button>
           </>
         )}
-
       </div>
     </div>
   );

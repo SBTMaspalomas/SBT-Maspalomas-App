@@ -114,14 +114,20 @@ Deno.serve(async (req) => {
     const parents: ParentInput[] = Array.isArray(body?.parents) ? body.parents : [];
     if (parents.length === 0) return json({ error: "No se indicaron jugadores/tutores" }, 400);
 
-    const created: { playerId?: string; childName?: string; username: string; tempPassword: string }[] = [];
+    const created: {
+      playerId?: string;
+      childName?: string;
+      username: string;
+      tempPassword: string;
+    }[] = [];
     const failed: { playerId?: string; childName?: string; error: string }[] = [];
 
     // 4. Crear una cuenta por jugador/tutor.
     for (const p of parents) {
       try {
         const childName = (p.childName ?? "").trim();
-        const guardianName = (p.fullName ?? "").trim() || (childName ? `Tutor/a de ${childName}` : "Tutor/a");
+        const guardianName =
+          (p.fullName ?? "").trim() || (childName ? `Tutor/a de ${childName}` : "Tutor/a");
         const base = childName || guardianName;
 
         const username = await uniqueUsername(admin, base);
@@ -140,7 +146,8 @@ Deno.serve(async (req) => {
             assigned_role: "family",
           },
         });
-        if (cErr || !createdUser?.user) throw new Error(cErr?.message ?? "No se pudo crear el usuario");
+        if (cErr || !createdUser?.user)
+          throw new Error(cErr?.message ?? "No se pudo crear el usuario");
         const newUserId = createdUser.user.id;
 
         // 4b. Asegurar username en el perfil (handle_new_user ya lo intenta desde
@@ -150,7 +157,10 @@ Deno.serve(async (req) => {
         // 4c. Vincular / crear la familia y enganchar al jugador.
         let familyId = p.familyId ?? null;
         if (familyId) {
-          await admin.from("families_meta").update({ head_profile_id: newUserId }).eq("id", familyId);
+          await admin
+            .from("families_meta")
+            .update({ head_profile_id: newUserId })
+            .eq("id", familyId);
         } else {
           const { data: fam, error: famErr } = await admin
             .from("families_meta")
@@ -175,7 +185,12 @@ Deno.serve(async (req) => {
           created_by: callerId,
         });
 
-        created.push({ playerId: p.playerId, childName: childName || undefined, username, tempPassword });
+        created.push({
+          playerId: p.playerId,
+          childName: childName || undefined,
+          username,
+          tempPassword,
+        });
       } catch (e) {
         failed.push({
           playerId: p.playerId,

@@ -4,7 +4,13 @@ import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { Calendar, MapPin, CheckCircle, AlertCircle, Clock } from "lucide-react";
 
@@ -68,7 +74,10 @@ export function ConvocatoriesPlayer({ playerId: playerIdProp }: { playerId?: str
       supabase.from("players").select("team_id").eq("id", playerId).maybeSingle(),
       supabase.from("player_teams").select("team_id").eq("player_id", playerId),
       supabase.from("teams").select("id, name, category"),
-      supabase.from("convocatoria_extra_players").select("convocatoria_id").eq("player_id", playerId),
+      supabase
+        .from("convocatoria_extra_players")
+        .select("convocatoria_id")
+        .eq("player_id", playerId),
       supabase.from("convocatoria_responses").select("*").eq("player_id", playerId),
     ]);
     if (convErr) console.error("ConvocatoriesPlayer: error cargando convocatorias", convErr);
@@ -82,7 +91,11 @@ export function ConvocatoriesPlayer({ playerId: playerIdProp }: { playerId?: str
       if (extraConvIds.has(conv.id)) return true;
       if (conv.team_id && myTeamUuids.has(conv.team_id)) return true;
       const convTeam = teams.find((t) => t.id === conv.team_id);
-      const convKeys = new Set([keyOf(conv.team_id), keyOf(convTeam?.name), keyOf(convTeam?.category)]);
+      const convKeys = new Set([
+        keyOf(conv.team_id),
+        keyOf(convTeam?.name),
+        keyOf(convTeam?.category),
+      ]);
       return myLegacyKey !== "" && convKeys.has(myLegacyKey);
     };
 
@@ -170,10 +183,17 @@ export function ConvocatoriesPlayer({ playerId: playerIdProp }: { playerId?: str
           convocatorias.map((conv) => {
             const response = responses.get(conv.id);
             const date = new Date(conv.date);
-            const dateStr = date.toLocaleDateString("es-ES", { weekday: "short", month: "short", day: "numeric" });
+            const dateStr = date.toLocaleDateString("es-ES", {
+              weekday: "short",
+              month: "short",
+              day: "numeric",
+            });
 
             return (
-              <Card key={conv.id} className={`p-4 ${response ? "border-primary/30 bg-primary/5" : ""}`}>
+              <Card
+                key={conv.id}
+                className={`p-4 ${response ? "border-primary/30 bg-primary/5" : ""}`}
+              >
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 mb-2">
@@ -183,7 +203,9 @@ export function ConvocatoriesPlayer({ playerId: playerIdProp }: { playerId?: str
                       {response && (
                         <div className="flex items-center gap-1">
                           {getStatusIcon(response.status)}
-                          <span className="text-xs font-medium">{getStatusLabel(response.status)}</span>
+                          <span className="text-xs font-medium">
+                            {getStatusLabel(response.status)}
+                          </span>
                         </div>
                       )}
                     </div>
@@ -223,8 +245,12 @@ export function ConvocatoriesPlayer({ playerId: playerIdProp }: { playerId?: str
                         </DialogHeader>
                         <div className="space-y-4">
                           <div className="text-sm">
-                            <p className="font-medium mb-1">{conv.type === "match" ? "Partido" : "Entrenamiento"}</p>
-                            <p className="text-muted-foreground">{dateStr} a las {conv.time}</p>
+                            <p className="font-medium mb-1">
+                              {conv.type === "match" ? "Partido" : "Entrenamiento"}
+                            </p>
+                            <p className="text-muted-foreground">
+                              {dateStr} a las {conv.time}
+                            </p>
                             <p className="text-muted-foreground">{conv.location}</p>
                           </div>
 

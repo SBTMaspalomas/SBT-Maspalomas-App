@@ -206,7 +206,9 @@ export function PlayerTeamAssignment({ onChanged }: { onChanged?: () => void } =
                               >
                                 <Trophy className="h-3 w-3 mr-1" />
                                 {team.name} ({team.category})
-                                {dorsal != null && <span className="ml-1 font-mono font-bold">#{dorsal}</span>}
+                                {dorsal != null && (
+                                  <span className="ml-1 font-mono font-bold">#{dorsal}</span>
+                                )}
                               </Badge>
                             );
                           })}

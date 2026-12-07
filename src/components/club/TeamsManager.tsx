@@ -9,7 +9,17 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { useState, useEffect, useCallback } from "react";
-import { Plus, Edit2, Trash2, Users, Trophy, RefreshCw, ArrowLeftRight, MessagesSquare, Plane } from "lucide-react";
+import {
+  Plus,
+  Edit2,
+  Trash2,
+  Users,
+  Trophy,
+  RefreshCw,
+  ArrowLeftRight,
+  MessagesSquare,
+  Plane,
+} from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PlayerTeamAssignment } from "@/components/club/PlayerTeamAssignment";
@@ -203,7 +213,8 @@ export function TeamsManager() {
                   <span className="text-sm">
                     <span className="font-medium">Equipo que viaja</span>
                     <span className="block text-xs text-muted-foreground">
-                      Añade el pack completo de ropa (chándal, polo, sudadera y mochila) al formulario de tallas de sus jugadores.
+                      Añade el pack completo de ropa (chándal, polo, sudadera y mochila) al
+                      formulario de tallas de sus jugadores.
                     </span>
                   </span>
                 </label>

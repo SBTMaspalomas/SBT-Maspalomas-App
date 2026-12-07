@@ -17,9 +17,7 @@ export interface FamilyInfo {
   children: FamilyChild[];
 }
 
-export type ActiveProfile =
-  | { kind: "adult" }
-  | { kind: "child"; childId: string };
+export type ActiveProfile = { kind: "adult" } | { kind: "child"; childId: string };
 
 interface AuthCtx {
   session: Session | null;
@@ -42,9 +40,19 @@ interface AuthCtx {
 }
 
 const Ctx = createContext<AuthCtx>({
-  session: null, user: null, role: null, roles: [], fullName: null, loading: true,
-  family: null, activeProfile: null, selfPlayerId: null, mustChangePassword: false,
-  selectAdult: () => false, selectChild: () => {}, clearProfile: () => {},
+  session: null,
+  user: null,
+  role: null,
+  roles: [],
+  fullName: null,
+  loading: true,
+  family: null,
+  activeProfile: null,
+  selfPlayerId: null,
+  mustChangePassword: false,
+  selectAdult: () => false,
+  selectChild: () => {},
+  clearProfile: () => {},
   signOut: async () => {},
   reloadFamily: async () => {},
 });
@@ -148,8 +156,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setMustChangePassword(s?.user?.user_metadata?.must_change_password === true);
       if (!s?.user) {
         loadedUserId = null;
-        setRole(null); setRoles([]); setFullName(null); setFamily(null);
-        setActiveProfile(null); setSelfPlayerId(null);
+        setRole(null);
+        setRoles([]);
+        setFullName(null);
+        setFamily(null);
+        setActiveProfile(null);
+        setSelfPlayerId(null);
         setLoading(false);
         return;
       }
@@ -209,15 +221,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
       setTimeout(() => apply(s), 0);
     });
-    return () => { active = false; sub.subscription.unsubscribe(); };
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
   }, []);
 
-  const selectAdult = useCallback((pin: string) => {
-    const realPin = family?.adult_pin || ADULT_PIN;
-    if (pin !== realPin) return false;
-    setActiveProfile({ kind: "adult" });
-    return true;
-  }, [family]);
+  const selectAdult = useCallback(
+    (pin: string) => {
+      const realPin = family?.adult_pin || ADULT_PIN;
+      if (pin !== realPin) return false;
+      setActiveProfile({ kind: "adult" });
+      return true;
+    },
+    [family],
+  );
   const selectChild = useCallback((childId: string) => {
     setActiveProfile({ kind: "child", childId });
   }, []);
@@ -235,11 +253,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [session]);
 
   return (
-    <Ctx.Provider value={{
-      session, user: session?.user ?? null, role, roles, fullName, loading,
-      family, activeProfile, selfPlayerId, mustChangePassword,
-      selectAdult, selectChild, clearProfile, signOut, reloadFamily,
-    }}>
+    <Ctx.Provider
+      value={{
+        session,
+        user: session?.user ?? null,
+        role,
+        roles,
+        fullName,
+        loading,
+        family,
+        activeProfile,
+        selfPlayerId,
+        mustChangePassword,
+        selectAdult,
+        selectChild,
+        clearProfile,
+        signOut,
+        reloadFamily,
+      }}
+    >
       {children}
     </Ctx.Provider>
   );

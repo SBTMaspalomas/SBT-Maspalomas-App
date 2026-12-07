@@ -2,7 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { toast } from "sonner";
 
 type AttendanceStatus = "present" | "late" | "absent";
@@ -13,8 +19,16 @@ interface DayEntry {
 }
 type AttendanceMap = Record<string, Record<string, DayEntry>>; // playerId -> date -> entry
 
-interface TeamRow { id: string; name: string; category: string }
-interface PlayerRow { id: string; full_name: string; team_id: string | null }
+interface TeamRow {
+  id: string;
+  name: string;
+  category: string;
+}
+interface PlayerRow {
+  id: string;
+  full_name: string;
+  team_id: string | null;
+}
 
 const keyOf = (value: string | null | undefined) => value?.trim().toLowerCase() ?? "";
 
@@ -68,24 +82,26 @@ export function Attendance() {
 
       const allTeams = (teamsResult.data ?? []) as TeamRow[];
       const assignedTeamKeys = new Set(
-        (coachTeamsResult.data ?? [])
-          .map((r) => keyOf(String(r.team_id ?? "")))
-          .filter(Boolean),
+        (coachTeamsResult.data ?? []).map((r) => keyOf(String(r.team_id ?? ""))).filter(Boolean),
       );
-      const ts = role === "admin"
-        ? allTeams
-        : allTeams.filter((team) =>
-            assignedTeamKeys.has(keyOf(team.id))
-            || assignedTeamKeys.has(keyOf(team.name))
-            || assignedTeamKeys.has(keyOf(team.category)),
-          );
+      const ts =
+        role === "admin"
+          ? allTeams
+          : allTeams.filter(
+              (team) =>
+                assignedTeamKeys.has(keyOf(team.id)) ||
+                assignedTeamKeys.has(keyOf(team.name)) ||
+                assignedTeamKeys.has(keyOf(team.category)),
+            );
 
       setTeams(ts);
       setPlayers((playersResult.data ?? []) as PlayerRow[]);
-      setTeamId((prev) => prev && ts.find((t) => t.id === prev) ? prev : (ts[0]?.id ?? ""));
+      setTeamId((prev) => (prev && ts.find((t) => t.id === prev) ? prev : (ts[0]?.id ?? "")));
       setLoading(false);
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [user, role]);
 
   const selectedTeam = useMemo(
@@ -95,15 +111,22 @@ export function Attendance() {
 
   const teamPlayers = useMemo(() => {
     if (!selectedTeam) return [];
-    const teamKeys = new Set([keyOf(selectedTeam.id), keyOf(selectedTeam.name), keyOf(selectedTeam.category)]);
-    return players.filter((p) => p.team_id ? teamKeys.has(keyOf(p.team_id)) : false);
+    const teamKeys = new Set([
+      keyOf(selectedTeam.id),
+      keyOf(selectedTeam.name),
+      keyOf(selectedTeam.category),
+    ]);
+    return players.filter((p) => (p.team_id ? teamKeys.has(keyOf(p.team_id)) : false));
   }, [players, selectedTeam]);
 
   // Cargar el histórico de asistencia del equipo seleccionado desde Supabase.
   // Se carga todo el histórico del equipo (volumen modesto) para conservar el
   // comportamiento previo: editar fechas pasadas y calcular el resumen mensual.
   useEffect(() => {
-    if (!teamId) { setAttendance({}); return; }
+    if (!teamId) {
+      setAttendance({});
+      return;
+    }
     let active = true;
     (async () => {
       const { data, error } = await supabase
@@ -111,7 +134,10 @@ export function Attendance() {
         .select("player_id, date, status, absent_reason")
         .eq("team_id", teamId);
       if (!active) return;
-      if (error) { setAttendance({}); return; }
+      if (error) {
+        setAttendance({});
+        return;
+      }
       const map: AttendanceMap = {};
       ((data ?? []) as AttendanceRow[]).forEach((r) => {
         const forPlayer = map[r.player_id] ?? (map[r.player_id] = {});
@@ -122,7 +148,9 @@ export function Attendance() {
       });
       setAttendance(map);
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [teamId]);
 
   // Persiste una marca (upsert por player_id+team_id+date) con actualización
@@ -167,9 +195,10 @@ export function Attendance() {
   const setStatus = (playerId: string, status: AttendanceStatus) => {
     updateEntry(playerId, {
       status,
-      absentReason: status === "absent"
-        ? (attendance[playerId]?.[date]?.absentReason ?? "unjustified")
-        : undefined,
+      absentReason:
+        status === "absent"
+          ? (attendance[playerId]?.[date]?.absentReason ?? "unjustified")
+          : undefined,
     });
   };
   const setReason = (playerId: string, reason: AbsenceReason) =>
@@ -177,24 +206,32 @@ export function Attendance() {
 
   const monthlyLateStats = useMemo(() => {
     const monthPrefix = new Date().toISOString().slice(0, 7);
-    return teamPlayers.map((p) => {
-      const entries = Object.entries(attendance[p.id] ?? {}).filter(([d]) => d.startsWith(monthPrefix));
-      const lateCount = entries.filter(([, v]) => v?.status === "late").length;
-      const presentCount = entries.filter(([, v]) => v?.status === "present").length;
-      const absentCount = entries.filter(([, v]) => v?.status === "absent").length;
-      return { id: p.id, name: p.full_name, lateCount, presentCount, absentCount };
-    }).sort((a, b) => b.lateCount - a.lateCount || a.name.localeCompare(b.name));
+    return teamPlayers
+      .map((p) => {
+        const entries = Object.entries(attendance[p.id] ?? {}).filter(([d]) =>
+          d.startsWith(monthPrefix),
+        );
+        const lateCount = entries.filter(([, v]) => v?.status === "late").length;
+        const presentCount = entries.filter(([, v]) => v?.status === "present").length;
+        const absentCount = entries.filter(([, v]) => v?.status === "absent").length;
+        return { id: p.id, name: p.full_name, lateCount, presentCount, absentCount };
+      })
+      .sort((a, b) => b.lateCount - a.lateCount || a.name.localeCompare(b.name));
   }, [teamPlayers, attendance]);
 
   if (loading) {
     return (
-      <Card><CardContent className="p-6 text-sm text-muted-foreground">Cargando…</CardContent></Card>
+      <Card>
+        <CardContent className="p-6 text-sm text-muted-foreground">Cargando…</CardContent>
+      </Card>
     );
   }
 
   if (loadError) {
     return (
-      <Card><CardContent className="p-6 text-sm text-destructive">{loadError}</CardContent></Card>
+      <Card>
+        <CardContent className="p-6 text-sm text-destructive">{loadError}</CardContent>
+      </Card>
     );
   }
 
@@ -223,7 +260,9 @@ export function Attendance() {
               </SelectTrigger>
               <SelectContent>
                 {teams.map((t) => (
-                  <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+                  <SelectItem key={t.id} value={t.id}>
+                    {t.name}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -262,8 +301,13 @@ export function Attendance() {
                 const status = day.status ?? null;
                 const absentReason = day.absentReason ?? "unjustified";
                 return (
-                  <div key={player.id} className="rounded-2xl border border-border/70 bg-card p-4 shadow-sm">
-                    <div className="mb-3 text-sm font-semibold text-foreground">{player.full_name}</div>
+                  <div
+                    key={player.id}
+                    className="rounded-2xl border border-border/70 bg-card p-4 shadow-sm"
+                  >
+                    <div className="mb-3 text-sm font-semibold text-foreground">
+                      {player.full_name}
+                    </div>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                       <button
                         type="button"
@@ -274,7 +318,9 @@ export function Attendance() {
                             ? "border-emerald-700 bg-emerald-600 text-white shadow-sm"
                             : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100",
                         ].join(" ")}
-                      >Asiste</button>
+                      >
+                        Asiste
+                      </button>
                       <button
                         type="button"
                         onClick={() => setStatus(player.id, "late")}
@@ -284,7 +330,9 @@ export function Attendance() {
                             ? "border-amber-700 bg-amber-500 text-white shadow-sm"
                             : "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100",
                         ].join(" ")}
-                      ><span className="mr-2 text-base">⏱️</span>Retraso</button>
+                      >
+                        <span className="mr-2 text-base">⏱️</span>Retraso
+                      </button>
                       <button
                         type="button"
                         onClick={() => setStatus(player.id, "absent")}
@@ -294,7 +342,9 @@ export function Attendance() {
                             ? "border-red-700 bg-red-600 text-white shadow-sm"
                             : "border-red-200 bg-red-50 text-red-700 hover:bg-red-100",
                         ].join(" ")}
-                      >Falta</button>
+                      >
+                        Falta
+                      </button>
                     </div>
 
                     {status === "absent" && (
@@ -312,7 +362,9 @@ export function Attendance() {
                                 ? "border-sky-700 bg-sky-600 text-white"
                                 : "border-border bg-background text-foreground hover:bg-muted",
                             ].join(" ")}
-                          >Justificada</button>
+                          >
+                            Justificada
+                          </button>
                           <button
                             type="button"
                             onClick={() => setReason(player.id, "unjustified")}
@@ -322,7 +374,9 @@ export function Attendance() {
                                 ? "border-slate-800 bg-slate-700 text-white"
                                 : "border-border bg-background text-foreground hover:bg-muted",
                             ].join(" ")}
-                          >Injustificada</button>
+                          >
+                            Injustificada
+                          </button>
                         </div>
                       </div>
                     )}

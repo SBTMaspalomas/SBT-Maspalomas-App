@@ -10,12 +10,19 @@ import { useSignedPlayerDoc } from "@/lib/storage";
 import { AvatarUpload } from "./AvatarUpload";
 
 function initials(name: string) {
-  return name.split(" ").map((p) => p[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
+  return name
+    .split(" ")
+    .map((p) => p[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
 }
 
 function ageFrom(birth: string | null) {
   if (!birth) return null;
-  const b = new Date(birth); const now = new Date();
+  const b = new Date(birth);
+  const now = new Date();
   let a = now.getFullYear() - b.getFullYear();
   const m = now.getMonth() - b.getMonth();
   if (m < 0 || (m === 0 && now.getDate() < b.getDate())) a--;
@@ -26,7 +33,12 @@ export function FamilySelector() {
   const auth = useAuth();
   const [mode, setMode] = useState<"pick" | "pin">("pick");
   const [pinDigits, setPinDigits] = useState(["", "", "", ""]);
-  const pinRefs = [useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null)];
+  const pinRefs = [
+    useRef<HTMLInputElement>(null),
+    useRef<HTMLInputElement>(null),
+    useRef<HTMLInputElement>(null),
+    useRef<HTMLInputElement>(null),
+  ];
 
   const family = auth.family;
   const children = family?.children ?? [];
@@ -71,7 +83,13 @@ export function FamilySelector() {
     return (
       <div className="min-h-[calc(100vh-4rem)] bg-gradient-to-b from-background to-surface p-6">
         <div className="mx-auto max-w-sm space-y-6 text-center">
-          <button onClick={() => { setMode("pick"); setPinDigits(["", "", "", ""]); }} className="mx-auto flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+          <button
+            onClick={() => {
+              setMode("pick");
+              setPinDigits(["", "", "", ""]);
+            }}
+            className="mx-auto flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+          >
             <ArrowLeft className="h-3 w-3" /> volver a perfiles
           </button>
           <div className="mx-auto grid h-24 w-24 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg">
@@ -79,7 +97,9 @@ export function FamilySelector() {
           </div>
           <div>
             <h2 className="text-2xl font-black">Adultos Responsables</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Introduce el PIN de 4 dígitos para acceder.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Introduce el PIN de 4 dígitos para acceder.
+            </p>
           </div>
           <div className="flex justify-center gap-3">
             {[0, 1, 2, 3].map((i) => (
@@ -97,7 +117,9 @@ export function FamilySelector() {
               />
             ))}
           </div>
-          <p className="text-[11px] text-muted-foreground">Introduce tu PIN personal de 4 dígitos.</p>
+          <p className="text-[11px] text-muted-foreground">
+            Introduce tu PIN personal de 4 dígitos.
+          </p>
         </div>
       </div>
     );
@@ -110,7 +132,9 @@ export function FamilySelector() {
           <div className="text-xs uppercase tracking-widest text-primary">SBT Maspalomas</div>
           {family?.reference_code ? (
             <>
-              <h1 className="mt-1 text-3xl font-black sm:text-4xl">Cuenta {family.reference_code}</h1>
+              <h1 className="mt-1 text-3xl font-black sm:text-4xl">
+                Cuenta {family.reference_code}
+              </h1>
               <p className="mt-2 text-sm text-muted-foreground">Selecciona un perfil</p>
             </>
           ) : (
@@ -134,7 +158,8 @@ export function FamilySelector() {
           ))}
           {children.length === 0 && (
             <div className="col-span-1 rounded-2xl border border-dashed border-border bg-surface p-4 text-center text-xs text-muted-foreground sm:col-span-3">
-              Aún no hay hijos vinculados a esta cuenta. Completa el registro de usuario para inscribir a tus hijos.
+              Aún no hay hijos vinculados a esta cuenta. Completa el registro de usuario para
+              inscribir a tus hijos.
             </div>
           )}
         </div>
@@ -155,21 +180,37 @@ export function FamilySelector() {
 }
 
 function ProfileTile({
-  label, sub, icon, tone, onClick,
-}: { label: string; sub?: string; icon: React.ReactNode; tone?: "primary" | "child"; onClick: () => void }) {
+  label,
+  sub,
+  icon,
+  tone,
+  onClick,
+}: {
+  label: string;
+  sub?: string;
+  icon: React.ReactNode;
+  tone?: "primary" | "child";
+  onClick: () => void;
+}) {
   return (
     <button
       onClick={onClick}
       className="group flex flex-col items-center gap-2 rounded-2xl p-3 transition-transform hover:-translate-y-1"
     >
-      <div className={`grid h-24 w-24 place-items-center rounded-2xl shadow-lg ring-2 ring-transparent transition-all group-hover:ring-primary sm:h-28 sm:w-28 ${
-        tone === "primary" ? "bg-gradient-to-br from-primary to-primary/60 text-primary-foreground" : "bg-gradient-to-br from-surface-elevated to-surface text-foreground"
-      }`}>
+      <div
+        className={`grid h-24 w-24 place-items-center rounded-2xl shadow-lg ring-2 ring-transparent transition-all group-hover:ring-primary sm:h-28 sm:w-28 ${
+          tone === "primary"
+            ? "bg-gradient-to-br from-primary to-primary/60 text-primary-foreground"
+            : "bg-gradient-to-br from-surface-elevated to-surface text-foreground"
+        }`}
+      >
         {icon}
       </div>
       <div className="text-center">
         <div className="text-sm font-bold">{label}</div>
-        {sub && <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{sub}</div>}
+        {sub && (
+          <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{sub}</div>
+        )}
       </div>
     </button>
   );
@@ -183,7 +224,9 @@ function ChildTile({ child, onClick }: { child: FamilyChild; onClick: () => void
 
   useEffect(() => {
     if (!child.team_id) return;
-    supabase.from("teams").select("id, name, category")
+    supabase
+      .from("teams")
+      .select("id, name, category")
       .then(({ data }) => {
         const t = (data ?? []).find((x) => x.id === child.team_id || x.name === child.team_id);
         if (t) setTeamName(`${t.name} (${t.category})`);
@@ -191,7 +234,11 @@ function ChildTile({ child, onClick }: { child: FamilyChild; onClick: () => void
   }, [child.team_id]);
 
   useEffect(() => {
-    supabase.from("players").select("avatar_url").eq("id", child.id).maybeSingle()
+    supabase
+      .from("players")
+      .select("avatar_url")
+      .eq("id", child.id)
+      .maybeSingle()
       .then(({ data }) => {
         if (data && data.avatar_url) setAvatarUrl(data.avatar_url);
       });
@@ -200,7 +247,10 @@ function ChildTile({ child, onClick }: { child: FamilyChild; onClick: () => void
   return (
     <div className="group flex flex-col items-center gap-2 rounded-2xl p-3 transition-transform hover:-translate-y-1">
       <div className="relative">
-        <button onClick={onClick} className="grid h-24 w-24 place-items-center rounded-2xl bg-gradient-to-br from-success/70 to-primary/60 text-primary-foreground shadow-lg ring-2 ring-transparent transition-all group-hover:ring-primary sm:h-28 sm:w-28 overflow-hidden">
+        <button
+          onClick={onClick}
+          className="grid h-24 w-24 place-items-center rounded-2xl bg-gradient-to-br from-success/70 to-primary/60 text-primary-foreground shadow-lg ring-2 ring-transparent transition-all group-hover:ring-primary sm:h-28 sm:w-28 overflow-hidden"
+        >
           {signedAvatar ? (
             <img src={signedAvatar} alt={child.full_name} className="h-full w-full object-cover" />
           ) : (
@@ -226,13 +276,17 @@ function ChildTile({ child, onClick }: { child: FamilyChild; onClick: () => void
 }
 
 function FamilyTeams({ children }: { children: FamilyChild[] }) {
-  const [teams, setTeams] = useState<Array<{id: string; name: string; category: string}>>([]);
+  const [teams, setTeams] = useState<Array<{ id: string; name: string; category: string }>>([]);
 
   useEffect(() => {
-    const teamKeys = children.map(c => c.team_id).filter(Boolean) as string[];
+    const teamKeys = children.map((c) => c.team_id).filter(Boolean) as string[];
     if (teamKeys.length > 0) {
-      supabase.from("teams").select("id, name, category")
-        .then(({ data }) => { if (data) setTeams(data); });
+      supabase
+        .from("teams")
+        .select("id, name, category")
+        .then(({ data }) => {
+          if (data) setTeams(data);
+        });
     }
   }, [children]);
 
@@ -248,16 +302,21 @@ function FamilyTeams({ children }: { children: FamilyChild[] }) {
           </div>
           <div className="space-y-2">
             {children.map((child) => {
-              const team = teams.find(t => t.id === child.team_id || t.name === child.team_id);
+              const team = teams.find((t) => t.id === child.team_id || t.name === child.team_id);
               if (!team) return null;
               return (
-                <div key={child.id} className="flex items-center gap-3 rounded-lg border border-border bg-background p-3">
+                <div
+                  key={child.id}
+                  className="flex items-center gap-3 rounded-lg border border-border bg-background p-3"
+                >
                   <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/15 text-primary">
                     <Baby className="h-4 w-4" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-semibold">{child.full_name}</div>
-                    <div className="text-xs text-muted-foreground">{team.name} · {team.category}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {team.name} · {team.category}
+                    </div>
                   </div>
                 </div>
               );
@@ -276,7 +335,12 @@ function FamilyAgenda({ children }: { children: FamilyChild[] }) {
   useEffect(() => {
     const keys = children.map((c) => c.team_id).filter(Boolean);
     if (keys.length === 0) return;
-    supabase.from("teams").select("id, name").then(({ data }) => { if (data) setTeams(data); });
+    supabase
+      .from("teams")
+      .select("id, name")
+      .then(({ data }) => {
+        if (data) setTeams(data);
+      });
   }, [children]);
 
   const items = useMemo(() => {
@@ -308,21 +372,31 @@ function FamilyAgenda({ children }: { children: FamilyChild[] }) {
       <div className="mb-3 flex items-center gap-2">
         <CalendarDays className="h-4 w-4 text-primary" />
         <h3 className="text-sm font-black uppercase tracking-wide">PLAN SEMANAL</h3>
-        <span className="ml-auto rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold uppercase text-primary">Semana en curso</span>
+        <span className="ml-auto rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold uppercase text-primary">
+          Semana en curso
+        </span>
       </div>
       {items.length === 0 ? (
         <p className="text-sm text-muted-foreground">Sin partidos programados esta semana.</p>
       ) : (
         <ul className="space-y-2">
           {items.map(({ match, child }) => (
-            <li key={match.id + child.id} className="flex items-start gap-3 rounded-lg border border-border bg-background p-3">
+            <li
+              key={match.id + child.id}
+              className="flex items-start gap-3 rounded-lg border border-border bg-background p-3"
+            >
               <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/15 text-primary">
                 <Baby className="h-4 w-4" />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="text-sm">
                   <span className="font-semibold">
-                    {new Date(match.match_date).toLocaleDateString("es-ES", { weekday: "long", day: "2-digit", month: "short" })}{match.match_time ? ` · ${match.match_time}` : ""}
+                    {new Date(match.match_date).toLocaleDateString("es-ES", {
+                      weekday: "long",
+                      day: "2-digit",
+                      month: "short",
+                    })}
+                    {match.match_time ? ` · ${match.match_time}` : ""}
                   </span>
                   <span className="text-muted-foreground"> — juega </span>
                   <span className="font-bold">{child.full_name.split(" ")[0]}</span>

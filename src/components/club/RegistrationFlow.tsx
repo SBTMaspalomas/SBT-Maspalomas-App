@@ -1,11 +1,17 @@
-'use client';
+"use client";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { SignaturePad } from "./SignaturePad";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
@@ -13,7 +19,17 @@ import { toast } from "sonner";
 import { Upload, CheckCircle2 } from "lucide-react";
 import { useState, useEffect } from "react";
 
-const FileButton = ({ label, value, onChange, accept = "image/*" }: { label: string; value?: string; onChange: (file: File) => void; accept?: string }) => (
+const FileButton = ({
+  label,
+  value,
+  onChange,
+  accept = "image/*",
+}: {
+  label: string;
+  value?: string;
+  onChange: (file: File) => void;
+  accept?: string;
+}) => (
   <label className="flex cursor-pointer items-center justify-between rounded-md border border-dashed border-border bg-surface px-3 py-2.5 text-sm hover:border-primary">
     <span className="flex items-center gap-2 text-muted-foreground">
       <Upload className="h-4 w-4" />
@@ -36,8 +52,8 @@ export function RegistrationFlow({ onComplete }: { onComplete?: () => void } = {
   const { user, reloadFamily } = useAuth();
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [teams, setTeams] = useState<Array<{id: string; name: string; category: string}>>([]);
-  
+  const [teams, setTeams] = useState<Array<{ id: string; name: string; category: string }>>([]);
+
   // Cargar equipos disponibles
   useEffect(() => {
     const loadTeams = async () => {
@@ -61,7 +77,7 @@ export function RegistrationFlow({ onComplete }: { onComplete?: () => void } = {
       // Fallback a user_metadata (disponible desde el signup, antes de cualquier UPDATE)
       const meta = user.user_metadata || {};
 
-      setAdult(prev => ({
+      setAdult((prev) => ({
         ...prev,
         firstName: profile?.first_name || meta.first_name || prev.firstName,
         lastName: profile?.last_name || meta.last_name || prev.lastName,
@@ -82,30 +98,60 @@ export function RegistrationFlow({ onComplete }: { onComplete?: () => void } = {
   //  - staff:       STAFF / otras funciones           → rol staff
   type AdultType = "responsible" | "senior" | "coach" | "staff";
   const ROLE_BY_TYPE: Record<AdultType, string> = {
-    responsible: "family", senior: "senior", coach: "coach", staff: "staff",
+    responsible: "family",
+    senior: "senior",
+    coach: "coach",
+    staff: "staff",
   };
 
   // Datos del adulto
   const [adult, setAdult] = useState({
-    firstName: "", lastName: "", birthDate: "", docType: "DNI", docNumber: "",
-    phone: "", email: "", adultType: "responsible" as AdultType,
+    firstName: "",
+    lastName: "",
+    birthDate: "",
+    docType: "DNI",
+    docNumber: "",
+    phone: "",
+    email: "",
+    adultType: "responsible" as AdultType,
   });
   const isResponsible = adult.adultType === "responsible";
   const isSenior = adult.adultType === "senior";
-  
+
   // Datos de hijos
-  const [children, setChildren] = useState<Array<{firstName: string; lastName: string; birthDate: string; docNumber: string; teamId: string}>>([]);
-  const [currentChild, setCurrentChild] = useState({firstName: "", lastName: "", birthDate: "", docNumber: "", teamId: ""});
-  
+  const [children, setChildren] = useState<
+    Array<{
+      firstName: string;
+      lastName: string;
+      birthDate: string;
+      docNumber: string;
+      teamId: string;
+    }>
+  >([]);
+  const [currentChild, setCurrentChild] = useState({
+    firstName: "",
+    lastName: "",
+    birthDate: "",
+    docNumber: "",
+    teamId: "",
+  });
+
   // Documentación (nombres para mostrar) + ficheros reales para subir
   const [docs, setDocs] = useState({
-    photo: "", dniFront: "", dniBack: "", signature: "", auth_image: false, auth_travel: false, auth_medical: false, auth_data_sharing: false
+    photo: "",
+    dniFront: "",
+    dniBack: "",
+    signature: "",
+    auth_image: false,
+    auth_travel: false,
+    auth_medical: false,
+    auth_data_sharing: false,
   });
   const [docFiles, setDocFiles] = useState<Record<string, File>>({});
 
   const handleDocFile = (field: "photo" | "dniFront" | "dniBack", file: File) => {
-    setDocFiles(prev => ({ ...prev, [field]: file }));
-    setDocs(prev => ({ ...prev, [field]: file.name }));
+    setDocFiles((prev) => ({ ...prev, [field]: file }));
+    setDocs((prev) => ({ ...prev, [field]: file.name }));
   };
 
   const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -129,16 +175,19 @@ export function RegistrationFlow({ onComplete }: { onComplete?: () => void } = {
 
     // Guardado parcial: persistir datos del paso 1 en profiles
     if (user) {
-      const { error } = await supabase.from("profiles").update({
-        full_name: `${adult.firstName.trim()} ${adult.lastName.trim()}`,
-        first_name: adult.firstName.trim(),
-        last_name: adult.lastName.trim(),
-        email: adult.email.trim(),
-        phone: adult.phone.trim() || null,
-        doc_type: adult.docType,
-        doc_number: adult.docNumber.trim(),
-        birth_date: adult.birthDate || null,
-      } as any).eq("id", user.id);
+      const { error } = await supabase
+        .from("profiles")
+        .update({
+          full_name: `${adult.firstName.trim()} ${adult.lastName.trim()}`,
+          first_name: adult.firstName.trim(),
+          last_name: adult.lastName.trim(),
+          email: adult.email.trim(),
+          phone: adult.phone.trim() || null,
+          doc_type: adult.docType,
+          doc_number: adult.docNumber.trim(),
+          birth_date: adult.birthDate || null,
+        } as any)
+        .eq("id", user.id);
       if (error) {
         console.warn("No se pudo guardar el progreso parcial:", error.message);
         // No bloquear el avance — el guardado final lo reintentará
@@ -149,20 +198,26 @@ export function RegistrationFlow({ onComplete }: { onComplete?: () => void } = {
   };
 
   const handleAdultChange = (field: string, value: string | boolean) => {
-    setAdult(prev => ({...prev, [field]: value}));
+    setAdult((prev) => ({ ...prev, [field]: value }));
   };
 
   const handleChildChange = (field: string, value: string) => {
-    setCurrentChild(prev => ({...prev, [field]: value}));
+    setCurrentChild((prev) => ({ ...prev, [field]: value }));
   };
 
   const addChild = () => {
-    if (!currentChild.firstName || !currentChild.lastName || !currentChild.birthDate || !currentChild.docNumber || !currentChild.teamId) {
+    if (
+      !currentChild.firstName ||
+      !currentChild.lastName ||
+      !currentChild.birthDate ||
+      !currentChild.docNumber ||
+      !currentChild.teamId
+    ) {
       toast.error("Completa todos los datos del hijo (incluido el equipo)");
       return;
     }
     setChildren([...children, currentChild]);
-    setCurrentChild({firstName: "", lastName: "", birthDate: "", docNumber: "", teamId: ""});
+    setCurrentChild({ firstName: "", lastName: "", birthDate: "", docNumber: "", teamId: "" });
     toast.success("Hijo agregado");
   };
 
@@ -171,7 +226,7 @@ export function RegistrationFlow({ onComplete }: { onComplete?: () => void } = {
   };
 
   const handleDocChange = (field: string, value: string | boolean) => {
-    setDocs(prev => ({...prev, [field]: value}));
+    setDocs((prev) => ({ ...prev, [field]: value }));
   };
 
   const submit = async () => {
@@ -205,12 +260,20 @@ export function RegistrationFlow({ onComplete }: { onComplete?: () => void } = {
       // 2. Si es responsable de menores, crear family_meta
       let familyId: string | null = null;
       if (isResponsible && children.length > 0) {
-        let { data: family } = await supabase.from("families_meta").select("id").eq("head_profile_id", user.id).maybeSingle();
+        let { data: family } = await supabase
+          .from("families_meta")
+          .select("id")
+          .eq("head_profile_id", user.id)
+          .maybeSingle();
         if (!family) {
-          const { data: newFamily, error: famErr } = await supabase.from("families_meta").insert({
-            head_profile_id: user.id,
-            head_email: user.email
-          }).select().single();
+          const { data: newFamily, error: famErr } = await supabase
+            .from("families_meta")
+            .insert({
+              head_profile_id: user.id,
+              head_email: user.email,
+            })
+            .select()
+            .single();
           if (famErr) throw famErr;
           family = newFamily;
         }
@@ -219,7 +282,9 @@ export function RegistrationFlow({ onComplete }: { onComplete?: () => void } = {
 
       // 3. Subir archivos al storage
       const uploadFile = async (file: File, path: string) => {
-        const { data, error } = await supabase.storage.from("player-docs").upload(path, file, { upsert: true });
+        const { data, error } = await supabase.storage
+          .from("player-docs")
+          .upload(path, file, { upsert: true });
         if (error) throw error;
         return supabase.storage.from("player-docs").getPublicUrl(data.path).data.publicUrl;
       };
@@ -228,7 +293,7 @@ export function RegistrationFlow({ onComplete }: { onComplete?: () => void } = {
       const filesToUpload = [
         { key: "photo", label: "foto" },
         { key: "dniFront", label: "dni_anverso" },
-        { key: "dniBack", label: "dni_reverso" }
+        { key: "dniBack", label: "dni_reverso" },
       ];
 
       for (const { key, label } of filesToUpload) {
@@ -240,26 +305,30 @@ export function RegistrationFlow({ onComplete }: { onComplete?: () => void } = {
       }
 
       // 4. Guardar registro del ADULTO en tabla registrations
-      const { data: adultReg, error: adultRegErr } = await supabase.from("registrations").insert({
-        user_id: user.id,
-        type: "adult",
-        full_name: `${adult.firstName} ${adult.lastName}`,
-        doc_type: adult.docType,
-        doc_number: adult.docNumber,
-        birth_date: adult.birthDate || null,
-        phone: adult.phone,
-        email: adult.email,
-        photo_url: fileMap.photo || null,
-        dni_front_url: fileMap.dniFront || null,
-        dni_back_url: fileMap.dniBack || null,
-        signature_url: docs.signature || null,
-        auth_image: docs.auth_image,
-        auth_travel: docs.auth_travel,
-        auth_medical: docs.auth_medical,
-        auth_data_sharing: docs.auth_data_sharing,
-        family_id: familyId,
-        doc_status: "pending",
-      }).select().single();
+      const { data: adultReg, error: adultRegErr } = await supabase
+        .from("registrations")
+        .insert({
+          user_id: user.id,
+          type: "adult",
+          full_name: `${adult.firstName} ${adult.lastName}`,
+          doc_type: adult.docType,
+          doc_number: adult.docNumber,
+          birth_date: adult.birthDate || null,
+          phone: adult.phone,
+          email: adult.email,
+          photo_url: fileMap.photo || null,
+          dni_front_url: fileMap.dniFront || null,
+          dni_back_url: fileMap.dniBack || null,
+          signature_url: docs.signature || null,
+          auth_image: docs.auth_image,
+          auth_travel: docs.auth_travel,
+          auth_medical: docs.auth_medical,
+          auth_data_sharing: docs.auth_data_sharing,
+          family_id: familyId,
+          doc_status: "pending",
+        })
+        .select()
+        .single();
       if (adultRegErr) throw adultRegErr;
 
       // 5. Guardar registros de MENORES en tabla registrations + players
@@ -294,7 +363,6 @@ export function RegistrationFlow({ onComplete }: { onComplete?: () => void } = {
           } as any);
           if (playerErr) throw playerErr;
         }
-
       }
 
       // 6. SENIOR: crear su propia ficha de jugador (adulto que es jugador) para
@@ -314,7 +382,8 @@ export function RegistrationFlow({ onComplete }: { onComplete?: () => void } = {
             birth_date: adult.birthDate,
             user_id: user.id,
           } as any);
-          if (selfErr) console.warn("No se pudo crear la ficha de jugador senior:", selfErr.message);
+          if (selfErr)
+            console.warn("No se pudo crear la ficha de jugador senior:", selfErr.message);
         }
       }
 
@@ -322,7 +391,9 @@ export function RegistrationFlow({ onComplete }: { onComplete?: () => void } = {
       //    (un usuario no puede escribir en user_roles directamente por RLS). Si el
       //    RPC aún no existe en la BD, el registro no falla: el admin ajustará el rol.
       const desiredRole = ROLE_BY_TYPE[adult.adultType];
-      const { error: roleErr } = await supabase.rpc("set_self_registration_role", { _role: desiredRole });
+      const { error: roleErr } = await supabase.rpc("set_self_registration_role", {
+        _role: desiredRole,
+      });
       if (roleErr) console.warn("No se pudo asignar el rol de registro:", roleErr.message);
 
       toast.success("Registro completado exitosamente");
@@ -332,9 +403,27 @@ export function RegistrationFlow({ onComplete }: { onComplete?: () => void } = {
         onComplete();
       } else {
         setStep(1);
-        setAdult({firstName: "", lastName: "", birthDate: "", docType: "DNI", docNumber: "", phone: "", email: "", adultType: "responsible"});
+        setAdult({
+          firstName: "",
+          lastName: "",
+          birthDate: "",
+          docType: "DNI",
+          docNumber: "",
+          phone: "",
+          email: "",
+          adultType: "responsible",
+        });
         setChildren([]);
-        setDocs({photo: "", dniFront: "", dniBack: "", signature: "", auth_image: false, auth_travel: false, auth_medical: false, auth_data_sharing: false});
+        setDocs({
+          photo: "",
+          dniFront: "",
+          dniBack: "",
+          signature: "",
+          auth_image: false,
+          auth_travel: false,
+          auth_medical: false,
+          auth_data_sharing: false,
+        });
         setDocFiles({});
       }
     } catch (err: any) {
@@ -357,17 +446,26 @@ export function RegistrationFlow({ onComplete }: { onComplete?: () => void } = {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label>Nombre</Label>
-                <Input value={adult.firstName} onChange={(e) => handleAdultChange("firstName", e.target.value)} />
+                <Input
+                  value={adult.firstName}
+                  onChange={(e) => handleAdultChange("firstName", e.target.value)}
+                />
               </div>
               <div>
                 <Label>Apellidos</Label>
-                <Input value={adult.lastName} onChange={(e) => handleAdultChange("lastName", e.target.value)} />
+                <Input
+                  value={adult.lastName}
+                  onChange={(e) => handleAdultChange("lastName", e.target.value)}
+                />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label>Tipo de Documento</Label>
-                <Select value={adult.docType} onValueChange={(v) => handleAdultChange("docType", v)}>
+                <Select
+                  value={adult.docType}
+                  onValueChange={(v) => handleAdultChange("docType", v)}
+                >
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
@@ -379,26 +477,43 @@ export function RegistrationFlow({ onComplete }: { onComplete?: () => void } = {
               </div>
               <div>
                 <Label>Número de Documento</Label>
-                <Input value={adult.docNumber} onChange={(e) => handleAdultChange("docNumber", e.target.value)} />
+                <Input
+                  value={adult.docNumber}
+                  onChange={(e) => handleAdultChange("docNumber", e.target.value)}
+                />
               </div>
             </div>
             <div>
               <Label>Fecha de Nacimiento</Label>
-              <Input type="date" value={adult.birthDate} onChange={(e) => handleAdultChange("birthDate", e.target.value)} />
+              <Input
+                type="date"
+                value={adult.birthDate}
+                onChange={(e) => handleAdultChange("birthDate", e.target.value)}
+              />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label>Teléfono</Label>
-                <Input value={adult.phone} onChange={(e) => handleAdultChange("phone", e.target.value)} />
+                <Input
+                  value={adult.phone}
+                  onChange={(e) => handleAdultChange("phone", e.target.value)}
+                />
               </div>
               <div>
                 <Label>Email</Label>
-                <Input type="email" value={adult.email} onChange={(e) => handleAdultChange("email", e.target.value)} />
+                <Input
+                  type="email"
+                  value={adult.email}
+                  onChange={(e) => handleAdultChange("email", e.target.value)}
+                />
               </div>
             </div>
             <div>
               <Label>Tipo de usuario</Label>
-              <Select value={adult.adultType} onValueChange={(v) => handleAdultChange("adultType", v)}>
+              <Select
+                value={adult.adultType}
+                onValueChange={(v) => handleAdultChange("adultType", v)}
+              >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -417,7 +532,9 @@ export function RegistrationFlow({ onComplete }: { onComplete?: () => void } = {
                     : "Te registras como adulto del club. No se añaden menores ni cuotas."}
               </p>
             </div>
-            <Button onClick={goFromStep1} className="w-full">Siguiente</Button>
+            <Button onClick={goFromStep1} className="w-full">
+              Siguiente
+            </Button>
           </CardContent>
         </Card>
       )}
@@ -430,35 +547,62 @@ export function RegistrationFlow({ onComplete }: { onComplete?: () => void } = {
           </CardHeader>
           <CardContent className="space-y-4">
             {children.map((child, idx) => (
-              <div key={idx} className="p-3 bg-surface rounded border border-border flex justify-between items-center">
-                <span>{child.firstName} {child.lastName}</span>
-                <Button variant="destructive" size="sm" onClick={() => removeChild(idx)}>Eliminar</Button>
+              <div
+                key={idx}
+                className="p-3 bg-surface rounded border border-border flex justify-between items-center"
+              >
+                <span>
+                  {child.firstName} {child.lastName}
+                </span>
+                <Button variant="destructive" size="sm" onClick={() => removeChild(idx)}>
+                  Eliminar
+                </Button>
               </div>
             ))}
             <div className="space-y-3 p-3 bg-muted rounded">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <Label className="text-sm">Nombre del menor</Label>
-                  <Input value={currentChild.firstName} onChange={(e) => handleChildChange("firstName", e.target.value)} size={1} />
+                  <Input
+                    value={currentChild.firstName}
+                    onChange={(e) => handleChildChange("firstName", e.target.value)}
+                    size={1}
+                  />
                 </div>
                 <div>
                   <Label className="text-sm">Apellidos</Label>
-                  <Input value={currentChild.lastName} onChange={(e) => handleChildChange("lastName", e.target.value)} size={1} />
+                  <Input
+                    value={currentChild.lastName}
+                    onChange={(e) => handleChildChange("lastName", e.target.value)}
+                    size={1}
+                  />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <Label className="text-sm">Fecha de nacimiento</Label>
-                  <Input type="date" value={currentChild.birthDate} onChange={(e) => handleChildChange("birthDate", e.target.value)} size={1} />
+                  <Input
+                    type="date"
+                    value={currentChild.birthDate}
+                    onChange={(e) => handleChildChange("birthDate", e.target.value)}
+                    size={1}
+                  />
                 </div>
                 <div>
                   <Label className="text-sm">DNI/Documento</Label>
-                  <Input value={currentChild.docNumber} onChange={(e) => handleChildChange("docNumber", e.target.value)} size={1} />
+                  <Input
+                    value={currentChild.docNumber}
+                    onChange={(e) => handleChildChange("docNumber", e.target.value)}
+                    size={1}
+                  />
                 </div>
               </div>
               <div>
                 <Label className="text-sm">Equipo</Label>
-                <Select value={currentChild.teamId} onValueChange={(v) => handleChildChange("teamId", v)}>
+                <Select
+                  value={currentChild.teamId}
+                  onValueChange={(v) => handleChildChange("teamId", v)}
+                >
                   <SelectTrigger>
                     <SelectValue placeholder="Seleccionar equipo" />
                   </SelectTrigger>
@@ -471,24 +615,45 @@ export function RegistrationFlow({ onComplete }: { onComplete?: () => void } = {
                   </SelectContent>
                 </Select>
               </div>
-              <Button onClick={addChild} variant="outline" className="w-full">Agregar otro menor</Button>
+              <Button onClick={addChild} variant="outline" className="w-full">
+                Agregar otro menor
+              </Button>
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setStep(1)} className="flex-1">Atrás</Button>
-              <Button onClick={() => {
-                // Auto-agregar hijo actual si tiene datos pero no se pulsó "Agregar"
-                if (currentChild.firstName && currentChild.lastName && currentChild.birthDate && currentChild.docNumber && currentChild.teamId) {
-                  setChildren([...children, currentChild]);
-                  setCurrentChild({firstName: "", lastName: "", birthDate: "", docNumber: "", teamId: ""});
-                }
-                setStep(3);
-              }} className="flex-1">Siguiente</Button>
+              <Button variant="outline" onClick={() => setStep(1)} className="flex-1">
+                Atrás
+              </Button>
+              <Button
+                onClick={() => {
+                  // Auto-agregar hijo actual si tiene datos pero no se pulsó "Agregar"
+                  if (
+                    currentChild.firstName &&
+                    currentChild.lastName &&
+                    currentChild.birthDate &&
+                    currentChild.docNumber &&
+                    currentChild.teamId
+                  ) {
+                    setChildren([...children, currentChild]);
+                    setCurrentChild({
+                      firstName: "",
+                      lastName: "",
+                      birthDate: "",
+                      docNumber: "",
+                      teamId: "",
+                    });
+                  }
+                  setStep(3);
+                }}
+                className="flex-1"
+              >
+                Siguiente
+              </Button>
             </div>
           </CardContent>
         </Card>
       )}
 
-    {/* PASO 3/4: Documentación */}
+      {/* PASO 3/4: Documentación */}
       {step === 3 && (
         <Card>
           <CardHeader>
@@ -497,37 +662,61 @@ export function RegistrationFlow({ onComplete }: { onComplete?: () => void } = {
           <CardContent className="space-y-4">
             {/* Documentos del adulto */}
             <div className="space-y-3 p-3 rounded-lg border border-border bg-surface">
-              <p className="text-sm font-bold text-primary">Documentos del adulto: {adult.firstName} {adult.lastName}</p>
+              <p className="text-sm font-bold text-primary">
+                Documentos del adulto: {adult.firstName} {adult.lastName}
+              </p>
               <div>
                 <Label className="mb-2 block">Foto carnet</Label>
-                <FileButton label="Seleccionar foto" value={docs.photo} onChange={(file) => handleDocFile("photo", file)} accept="image/*" />
+                <FileButton
+                  label="Seleccionar foto"
+                  value={docs.photo}
+                  onChange={(file) => handleDocFile("photo", file)}
+                  accept="image/*"
+                />
               </div>
               <div>
                 <Label className="mb-2 block">DNI - Anverso</Label>
-                <FileButton label="Seleccionar archivo" value={docs.dniFront} onChange={(file) => handleDocFile("dniFront", file)} accept="image/*" />
+                <FileButton
+                  label="Seleccionar archivo"
+                  value={docs.dniFront}
+                  onChange={(file) => handleDocFile("dniFront", file)}
+                  accept="image/*"
+                />
               </div>
               <div>
                 <Label className="mb-2 block">DNI - Reverso</Label>
-                <FileButton label="Seleccionar archivo" value={docs.dniBack} onChange={(file) => handleDocFile("dniBack", file)} accept="image/*" />
+                <FileButton
+                  label="Seleccionar archivo"
+                  value={docs.dniBack}
+                  onChange={(file) => handleDocFile("dniBack", file)}
+                  accept="image/*"
+                />
               </div>
             </div>
 
             {/* Documentos de cada hijo (solo adulto responsable) */}
-            {isResponsible && children.length > 0 && children.map((child, idx) => (
-              <div key={idx} className="space-y-3 p-3 rounded-lg border border-border bg-surface">
-                <p className="text-sm font-bold text-primary">Documentos del menor: {child.firstName} {child.lastName}</p>
-                <p className="text-xs text-muted-foreground">Los documentos de los menores se pueden aportar más adelante desde el panel de familia.</p>
-              </div>
-            ))}
+            {isResponsible &&
+              children.length > 0 &&
+              children.map((child, idx) => (
+                <div key={idx} className="space-y-3 p-3 rounded-lg border border-border bg-surface">
+                  <p className="text-sm font-bold text-primary">
+                    Documentos del menor: {child.firstName} {child.lastName}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Los documentos de los menores se pueden aportar más adelante desde el panel de
+                    familia.
+                  </p>
+                </div>
+              ))}
 
             {/* Cuota del jugador SENIOR */}
             {isSenior && (
               <div className="space-y-1 p-3 rounded-lg border border-primary/30 bg-primary/5">
                 <p className="text-sm font-bold text-primary">Cuota de jugador Senior</p>
                 <p className="text-xs text-muted-foreground">
-                  Como jugador Senior se te asignará la cuota que te corresponde abonar.
-                  Podrás consultarla y subir tu justificante desde el apartado
-                  «Cuotas y pagos» de tu panel.
+                  Como jugador Senior se te asignará la cuota que te corresponde abonar. Podrás
+                  consultarla y subir tu justificante desde el apartado «Cuotas y pagos» de tu
+                  panel.
                 </p>
               </div>
             )}
@@ -535,37 +724,70 @@ export function RegistrationFlow({ onComplete }: { onComplete?: () => void } = {
             {/* Autorizaciones */}
             <div className="space-y-3 p-3 bg-muted rounded">
               <p className="font-semibold text-sm">Autorizaciones</p>
-             
+
               {isResponsible && (
                 <>
                   <div className="flex items-start space-x-2">
-                    <Checkbox checked={docs.auth_image} onCheckedChange={(v) => handleDocChange("auth_image", v)} />
-                    <Label className="text-sm">Autorizo los derechos de imagen del menor en publicaciones del club.</Label>
+                    <Checkbox
+                      checked={docs.auth_image}
+                      onCheckedChange={(v) => handleDocChange("auth_image", v)}
+                    />
+                    <Label className="text-sm">
+                      Autorizo los derechos de imagen del menor en publicaciones del club.
+                    </Label>
                   </div>
                   <div className="flex items-start space-x-2">
-                    <Checkbox checked={docs.auth_travel} onCheckedChange={(v) => handleDocChange("auth_travel", v)} />
-                    <Label className="text-sm">Autorizo sus eventuales traslados en vehículos privados para partidos.</Label>
+                    <Checkbox
+                      checked={docs.auth_travel}
+                      onCheckedChange={(v) => handleDocChange("auth_travel", v)}
+                    />
+                    <Label className="text-sm">
+                      Autorizo sus eventuales traslados en vehículos privados para partidos.
+                    </Label>
                   </div>
                   <div className="flex items-start space-x-2">
-                    <Checkbox checked={docs.auth_medical} onCheckedChange={(v) => handleDocChange("auth_medical", v)} />
-                    <Label className="text-sm">Autorizo su asistencia médica en casos de emergencia que así lo requieran a juicio de los adultos responsables del menor en ese momento.</Label>
+                    <Checkbox
+                      checked={docs.auth_medical}
+                      onCheckedChange={(v) => handleDocChange("auth_medical", v)}
+                    />
+                    <Label className="text-sm">
+                      Autorizo su asistencia médica en casos de emergencia que así lo requieran a
+                      juicio de los adultos responsables del menor en ese momento.
+                    </Label>
                   </div>
                 </>
               )}
 
               <div className="flex items-start space-x-2 p-3 rounded border border-amber-500/50 bg-amber-500/10">
-                <Checkbox checked={docs.auth_data_sharing} onCheckedChange={(v) => handleDocChange("auth_data_sharing", v)} />
-                <Label className="text-sm font-semibold text-foreground">Autorizo que se compartan nuestros datos personales con federaciones, seguros deportivos, entidades públicas de las que dependa nuestra actividad, compañías de transporte e instalaciones hoteleras en caso de viajes, y para cualquier otro uso legítimo requerido por el propio desarrollo de nuestra función esencial.</Label>
+                <Checkbox
+                  checked={docs.auth_data_sharing}
+                  onCheckedChange={(v) => handleDocChange("auth_data_sharing", v)}
+                />
+                <Label className="text-sm font-semibold text-foreground">
+                  Autorizo que se compartan nuestros datos personales con federaciones, seguros
+                  deportivos, entidades públicas de las que dependa nuestra actividad, compañías de
+                  transporte e instalaciones hoteleras en caso de viajes, y para cualquier otro uso
+                  legítimo requerido por el propio desarrollo de nuestra función esencial.
+                </Label>
               </div>
             </div>
 
             <div>
               <Label className="mb-2 block">Firma del adulto responsable</Label>
-              <SignaturePad value={docs.signature} onChange={(sig) => handleDocChange("signature", sig || "")} />
+              <SignaturePad
+                value={docs.signature}
+                onChange={(sig) => handleDocChange("signature", sig || "")}
+              />
             </div>
 
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setStep(isResponsible ? 2 : 1)} className="flex-1">Atrás</Button>
+              <Button
+                variant="outline"
+                onClick={() => setStep(isResponsible ? 2 : 1)}
+                className="flex-1"
+              >
+                Atrás
+              </Button>
               <Button onClick={submit} disabled={isSubmitting} className="flex-1">
                 {isSubmitting ? "Enviando..." : "Completar Registro"}
               </Button>

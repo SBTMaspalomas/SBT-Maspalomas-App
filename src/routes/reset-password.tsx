@@ -29,13 +29,25 @@ function ResetPage() {
   return (
     <div className="min-h-screen bg-background text-foreground flex items-center justify-center p-4">
       <Toaster theme="dark" position="top-center" />
-      <form onSubmit={onSubmit} className="w-full max-w-sm space-y-4 rounded-2xl border border-border bg-surface p-5">
+      <form
+        onSubmit={onSubmit}
+        className="w-full max-w-sm space-y-4 rounded-2xl border border-border bg-surface p-5"
+      >
         <h1 className="text-xl font-black">Nueva contraseña</h1>
         <div className="space-y-2">
           <Label htmlFor="np">Contraseña</Label>
-          <Input id="np" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Input
+            id="np"
+            type="password"
+            required
+            minLength={8}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
         </div>
-        <Button type="submit" className="w-full" disabled={loading}>Guardar</Button>
+        <Button type="submit" className="w-full" disabled={loading}>
+          Guardar
+        </Button>
       </form>
     </div>
   );

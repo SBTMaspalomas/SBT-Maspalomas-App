@@ -83,13 +83,7 @@ export function FamilyProvisioning() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [
-      { data: t },
-      { data: p },
-      { data: f },
-      { data: pt },
-      { data: c },
-    ] = await Promise.all([
+    const [{ data: t }, { data: p }, { data: f }, { data: pt }, { data: c }] = await Promise.all([
       supabase.from("teams").select("id, name, category").order("name"),
       supabase.from("players").select("id, full_name, team_id, family_id"),
       supabase.from("families_meta").select("id, head_profile_id"),
@@ -281,7 +275,8 @@ export function FamilyProvisioning() {
                       </>
                     ) : (
                       <>
-                        <KeyRound className="mr-2 h-4 w-4" /> Generar {selected.size || ""} cuenta(s)
+                        <KeyRound className="mr-2 h-4 w-4" /> Generar {selected.size || ""}{" "}
+                        cuenta(s)
                       </>
                     )}
                   </Button>
