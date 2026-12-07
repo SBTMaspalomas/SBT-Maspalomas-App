@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { userMessage } from "@/lib/errors";
+import { todayLocalISO } from "@/lib/dates";
 import {
   Plus,
   Calendar,
@@ -35,6 +37,7 @@ interface Convocatoria {
   location: string | null;
   notes: string | null;
   min_players: number | null;
+  match_id: string | null;
   created_by: string | null;
   created_at: string;
 }
@@ -62,13 +65,25 @@ interface PlayerTeamRow {
   player_id: string;
   team_id: string;
 }
+interface MatchRow {
+  id: string;
+  team_id: string;
+  opponent: string;
+  match_date: string;
+  match_time: string | null;
+  venue: string | null;
+}
+interface DoublingCandidate {
+  id: string;
+  full_name: string;
+  team_id: string | null;
+  team_name: string | null;
+}
 interface ExtraPlayerRow {
   id: string;
   convocatoria_id: string;
   player_id: string;
 }
-
-const keyOf = (value: string | null | undefined) => value?.trim().toLowerCase() ?? "";
 
 export function ConvocatoriesManager() {
   const { user } = useAuth();
@@ -78,6 +93,11 @@ export function ConvocatoriesManager() {
   const [players, setPlayers] = useState<PlayerRow[]>([]);
   const [playerTeams, setPlayerTeams] = useState<PlayerTeamRow[]>([]);
   const [extraPlayers, setExtraPlayers] = useState<ExtraPlayerRow[]>([]);
+  const [matches, setMatches] = useState<MatchRow[]>([]);
+  // Candidatos a «doblar» del detalle abierto. Se piden a la base de datos con
+  // list_players_for_doubling porque el entrenador solo puede leer los jugadores
+  // de sus equipos (no la lista completa del club).
+  const [doublingCandidates, setDoublingCandidates] = useState<DoublingCandidate[]>([]);
   const [loading, setLoading] = useState(true);
   const [openDialog, setOpenDialog] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -90,32 +110,36 @@ export function ConvocatoriesManager() {
     location: "",
     notes: "",
     min_players: "",
+    match_id: "",
   });
 
   const loadData = useCallback(async () => {
     setLoading(true);
-    const [
-      { data: convData },
-      { data: respData },
-      { data: teamsData },
-      { data: playersData },
-      { data: playerTeamsData },
-      { data: extraData },
-    ] = await Promise.all([
+    const results = await Promise.all([
       supabase.from("convocatorias").select("*").order("date", { ascending: false }),
       supabase.from("convocatoria_responses").select("*"),
       supabase.from("teams").select("id, name, category"),
       supabase.from("players").select("id, full_name, team_id"),
       supabase.from("player_teams").select("player_id, team_id"),
       supabase.from("convocatoria_extra_players").select("id, convocatoria_id, player_id"),
+      supabase
+        .from("matches")
+        .select("id, team_id, opponent, match_date, match_time, venue")
+        .eq("status", "scheduled")
+        .gte("match_date", todayLocalISO())
+        .order("match_date", { ascending: true }),
     ]);
+    const [convRes, respRes, teamsRes, playersRes, ptRes, extraRes, matchesRes] = results;
+    const firstError = results.find((r) => r.error)?.error;
+    if (firstError) toast.error(userMessage(firstError, "No se pudieron cargar las convocatorias"));
 
-    setConvocatorias((convData || []) as Convocatoria[]);
-    setResponses((respData || []) as ConvocatoriaResponse[]);
-    setTeams((teamsData || []) as TeamRow[]);
-    setPlayers((playersData || []) as PlayerRow[]);
-    setPlayerTeams((playerTeamsData || []) as PlayerTeamRow[]);
-    setExtraPlayers((extraData || []) as ExtraPlayerRow[]);
+    setConvocatorias((convRes.data || []) as Convocatoria[]);
+    setResponses((respRes.data || []) as ConvocatoriaResponse[]);
+    setTeams((teamsRes.data || []) as TeamRow[]);
+    setPlayers((playersRes.data || []) as PlayerRow[]);
+    setPlayerTeams((ptRes.data || []) as PlayerTeamRow[]);
+    setExtraPlayers((extraRes.data || []) as ExtraPlayerRow[]);
+    setMatches((matchesRes.data || []) as MatchRow[]);
     setLoading(false);
   }, []);
 
@@ -181,14 +205,14 @@ export function ConvocatoriesManager() {
       location: formData.location,
       notes: formData.notes || null,
       min_players: min,
+      // Partido del calendario al que corresponde (opcional). Así la familia ve
+      // rival y campo, y la convocatoria se puede cruzar con el resultado.
+      match_id: formData.type === "match" && formData.match_id ? formData.match_id : null,
       created_by: user.id,
     });
 
     if (error) {
-      // Mostramos el motivo real (RLS, columna inexistente, restricción…) en
-      // lugar de un genérico, para que el error sea diagnosticable de un vistazo.
-      console.error("Error al crear convocatoria", error);
-      toast.error(`Error al crear convocatoria: ${error.message}`);
+      toast.error(userMessage(error, "No se pudo crear la convocatoria"));
       return;
     }
 
@@ -201,6 +225,7 @@ export function ConvocatoriesManager() {
       location: "",
       notes: "",
       min_players: "",
+      match_id: "",
     });
     setOpenDialog(false);
     loadData();
@@ -209,8 +234,7 @@ export function ConvocatoriesManager() {
   const handleDeleteConvocatoria = async (id: string) => {
     const { error } = await supabase.from("convocatorias").delete().eq("id", id);
     if (error) {
-      console.error("Error al eliminar convocatoria", error);
-      toast.error(`Error al eliminar convocatoria: ${error.message}`);
+      toast.error(userMessage(error, "No se pudo eliminar la convocatoria"));
       return;
     }
     toast.success("Convocatoria eliminada");
@@ -221,22 +245,17 @@ export function ConvocatoriesManager() {
   // por player_teams). No incluye a los "doblados".
   const basePlayerIds = useCallback(
     (conv: Convocatoria): Set<string> => {
-      const convTeam = teams.find((t) => t.id === conv.team_id);
-      const teamKeys = new Set([
-        keyOf(conv.team_id),
-        keyOf(convTeam?.name),
-        keyOf(convTeam?.category),
-      ]);
       const ids = new Set<string>();
+      if (!conv.team_id) return ids;
       players.forEach((p) => {
-        if (p.team_id && teamKeys.has(keyOf(p.team_id))) ids.add(p.id);
+        if (p.team_id === conv.team_id) ids.add(p.id);
       });
       playerTeams.forEach((pt) => {
         if (pt.team_id === conv.team_id) ids.add(pt.player_id);
       });
       return ids;
     },
-    [teams, players, playerTeams],
+    [players, playerTeams],
   );
 
   const statusOf = useCallback(
@@ -276,6 +295,37 @@ export function ConvocatoriesManager() {
     [convocatorias, detailId],
   );
 
+  // Al abrir un detalle, pedimos la lista de jugadores que se pueden doblar.
+  useEffect(() => {
+    if (!detailId) {
+      setDoublingCandidates([]);
+      return;
+    }
+    let cancelled = false;
+    supabase
+      .rpc("list_players_for_doubling", { _convocatoria_id: detailId })
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) {
+          toast.error(userMessage(error, "No se pudo cargar la lista de jugadores para doblar"));
+          setDoublingCandidates([]);
+          return;
+        }
+        setDoublingCandidates((data ?? []) as DoublingCandidate[]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [detailId]);
+
+  const matchLabel = useCallback((m: MatchRow) => {
+    const d = new Date(`${m.match_date}T00:00:00`).toLocaleDateString("es-ES", {
+      day: "numeric",
+      month: "short",
+    });
+    return `${d}${m.match_time ? ` ${m.match_time.slice(0, 5)}` : ""} · vs ${m.opponent}`;
+  }, []);
+
   const addExtra = async (conv: Convocatoria, playerId: string) => {
     if (!user) return;
     const { error } = await supabase.from("convocatoria_extra_players").insert({
@@ -284,8 +334,7 @@ export function ConvocatoriesManager() {
       created_by: user.id,
     });
     if (error) {
-      console.error("No se pudo doblar al jugador", error);
-      toast.error(`No se pudo doblar al jugador: ${error.message}`);
+      toast.error(userMessage(error, "No se pudo doblar al jugador"));
       return;
     }
     toast.success("Jugador doblado");
@@ -299,8 +348,7 @@ export function ConvocatoriesManager() {
       .eq("convocatoria_id", conv.id)
       .eq("player_id", playerId);
     if (error) {
-      console.error("No se pudo quitar al jugador", error);
-      toast.error(`No se pudo quitar al jugador: ${error.message}`);
+      toast.error(userMessage(error, "No se pudo quitar al jugador"));
       return;
     }
     loadData();
@@ -351,7 +399,11 @@ export function ConvocatoriesManager() {
                 <select
                   value={formData.type}
                   onChange={(e) =>
-                    setFormData({ ...formData, type: e.target.value as "training" | "match" })
+                    setFormData({
+                      ...formData,
+                      type: e.target.value as "training" | "match",
+                      match_id: "",
+                    })
                   }
                   className="w-full rounded border border-border bg-background p-2 text-sm"
                 >
@@ -364,7 +416,9 @@ export function ConvocatoriesManager() {
                 <label className="text-sm font-medium">Equipo</label>
                 <select
                   value={formData.team_id}
-                  onChange={(e) => setFormData({ ...formData, team_id: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, team_id: e.target.value, match_id: "" })
+                  }
                   className="w-full rounded border border-border bg-background p-2 text-sm"
                 >
                   <option value="">Selecciona un equipo</option>
@@ -375,6 +429,40 @@ export function ConvocatoriesManager() {
                   ))}
                 </select>
               </div>
+
+              {formData.type === "match" && formData.team_id && (
+                <div>
+                  <label className="text-sm font-medium">Partido del calendario (opcional)</label>
+                  <select
+                    value={formData.match_id}
+                    onChange={(e) => {
+                      const m = matches.find((x) => x.id === e.target.value);
+                      setFormData({
+                        ...formData,
+                        match_id: e.target.value,
+                        // Rellenamos fecha, hora y lugar con los del partido (se pueden cambiar).
+                        ...(m
+                          ? {
+                              date: m.match_date,
+                              time: m.match_time?.slice(0, 5) ?? formData.time,
+                              location: m.venue ?? formData.location,
+                            }
+                          : {}),
+                      });
+                    }}
+                    className="w-full rounded border border-border bg-background p-2 text-sm"
+                  >
+                    <option value="">Sin vincular</option>
+                    {matches
+                      .filter((m) => m.team_id === formData.team_id)
+                      .map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {matchLabel(m)}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
@@ -457,7 +545,11 @@ export function ConvocatoriesManager() {
             const pending = roster.filter((p) => p.status === "pending").length;
             const min = conv.min_players;
             const belowMin = min != null && confirmed < min;
-            const date = new Date(conv.date);
+            // «T00:00:00» = medianoche local (sin ella se interpreta en UTC).
+            const date = new Date(`${conv.date}T00:00:00`);
+            const linkedMatch = conv.match_id
+              ? matches.find((m) => m.id === conv.match_id)
+              : undefined;
             const dateStr = date.toLocaleDateString("es-ES", {
               weekday: "short",
               month: "short",
@@ -484,6 +576,11 @@ export function ConvocatoriesManager() {
                         <MapPin className="h-4 w-4" />
                         {conv.location}
                       </div>
+                      {linkedMatch && (
+                        <div className="text-xs font-medium text-primary">
+                          Partido: vs {linkedMatch.opponent}
+                        </div>
+                      )}
                       {conv.notes && (
                         <p className="text-xs text-muted-foreground italic">{conv.notes}</p>
                       )}
@@ -556,9 +653,9 @@ export function ConvocatoriesManager() {
                   .map((e) => e.player_id),
               );
               // Candidatos a doblar: jugadores que no son del equipo y no están ya doblados.
-              const doblarCandidates = players
-                .filter((p) => !baseIds.has(p.id) && !extraIds.has(p.id))
-                .sort((a, b) => a.full_name.localeCompare(b.full_name));
+              const doblarCandidates = doublingCandidates.filter(
+                (p) => !baseIds.has(p.id) && !extraIds.has(p.id),
+              );
               const team = teams.find((t) => t.id === detailConv.team_id);
 
               return (
@@ -642,6 +739,7 @@ export function ConvocatoriesManager() {
                         {doblarCandidates.map((p) => (
                           <option key={p.id} value={p.id}>
                             {p.full_name}
+                            {p.team_name ? ` (${p.team_name})` : ""}
                           </option>
                         ))}
                       </select>

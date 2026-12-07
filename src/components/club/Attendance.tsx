@@ -10,6 +10,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { todayLocalISO } from "@/lib/dates";
+import { userMessage } from "@/lib/errors";
 
 type AttendanceStatus = "present" | "late" | "absent";
 type AbsenceReason = "justified" | "unjustified";
@@ -30,8 +32,6 @@ interface PlayerRow {
   team_id: string | null;
 }
 
-const keyOf = (value: string | null | undefined) => value?.trim().toLowerCase() ?? "";
-
 // Traducción entre el estado de UI (status + absentReason) y la fila de la
 // tabla `attendance` de Supabase.
 type AttendanceRow = {
@@ -42,16 +42,18 @@ type AttendanceRow = {
 };
 
 export function Attendance() {
-  const { user, role } = useAuth();
+  const { user, roles, coachTeamIds } = useAuth();
+  const isAdmin = roles.includes("admin");
   const [teams, setTeams] = useState<TeamRow[]>([]);
   const [players, setPlayers] = useState<PlayerRow[]>([]);
+  const [playerTeams, setPlayerTeams] = useState<{ player_id: string; team_id: string }[]>([]);
   const [teamId, setTeamId] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [attendance, setAttendance] = useState<AttendanceMap>({});
   const [saving, setSaving] = useState(false);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocalISO();
   const [date, setDate] = useState(today);
 
   useEffect(() => {
@@ -61,63 +63,56 @@ export function Attendance() {
       setLoading(true);
       setLoadError(null);
 
-      const [coachTeamsResult, teamsResult, playersResult] = await Promise.all([
-        role === "admin"
-          ? Promise.resolve({ data: [], error: null })
-          : supabase.from("coach_teams").select("team_id").eq("user_id", user.id),
+      // El administrador ve todos los equipos; el entrenador, solo los suyos
+      // (coach_teams, ya cargado en el contexto de sesión).
+      const [teamsResult, playersResult, ptResult] = await Promise.all([
         supabase.from("teams").select("id, name, category").order("name"),
         supabase.from("players").select("id, full_name, team_id").order("full_name"),
+        supabase.from("player_teams").select("player_id, team_id"),
       ]);
 
       if (!active) return;
 
-      if (coachTeamsResult.error || teamsResult.error || playersResult.error) {
+      const loadErr = teamsResult.error ?? playersResult.error ?? ptResult.error;
+      if (loadErr) {
         setTeams([]);
         setPlayers([]);
+        setPlayerTeams([]);
         setTeamId("");
-        setLoadError("No se pudieron cargar las asignaciones de asistencia.");
+        setLoadError(userMessage(loadErr, "No se pudieron cargar los equipos y jugadores."));
         setLoading(false);
         return;
       }
 
       const allTeams = (teamsResult.data ?? []) as TeamRow[];
-      const assignedTeamKeys = new Set(
-        (coachTeamsResult.data ?? []).map((r) => keyOf(String(r.team_id ?? ""))).filter(Boolean),
-      );
-      const ts =
-        role === "admin"
-          ? allTeams
-          : allTeams.filter(
-              (team) =>
-                assignedTeamKeys.has(keyOf(team.id)) ||
-                assignedTeamKeys.has(keyOf(team.name)) ||
-                assignedTeamKeys.has(keyOf(team.category)),
-            );
+      const mine = new Set(coachTeamIds);
+      const ts = isAdmin ? allTeams : allTeams.filter((team) => mine.has(team.id));
 
       setTeams(ts);
       setPlayers((playersResult.data ?? []) as PlayerRow[]);
+      setPlayerTeams(ptResult.data ?? []);
       setTeamId((prev) => (prev && ts.find((t) => t.id === prev) ? prev : (ts[0]?.id ?? "")));
       setLoading(false);
     })();
     return () => {
       active = false;
     };
-  }, [user, role]);
+  }, [user, isAdmin, coachTeamIds]);
 
   const selectedTeam = useMemo(
     () => teams.find((team) => team.id === teamId) ?? null,
     [teams, teamId],
   );
 
+  // Jugadores del equipo: equipo principal (players.team_id) o equipos
+  // adicionales (player_teams).
   const teamPlayers = useMemo(() => {
     if (!selectedTeam) return [];
-    const teamKeys = new Set([
-      keyOf(selectedTeam.id),
-      keyOf(selectedTeam.name),
-      keyOf(selectedTeam.category),
-    ]);
-    return players.filter((p) => (p.team_id ? teamKeys.has(keyOf(p.team_id)) : false));
-  }, [players, selectedTeam]);
+    const extra = new Set(
+      playerTeams.filter((pt) => pt.team_id === selectedTeam.id).map((pt) => pt.player_id),
+    );
+    return players.filter((p) => p.team_id === selectedTeam.id || extra.has(p.id));
+  }, [players, playerTeams, selectedTeam]);
 
   // Cargar el histórico de asistencia del equipo seleccionado desde Supabase.
   // Se carga todo el histórico del equipo (volumen modesto) para conservar el
@@ -135,6 +130,7 @@ export function Attendance() {
         .eq("team_id", teamId);
       if (!active) return;
       if (error) {
+        toast.error(userMessage(error, "No se pudo cargar el histórico de asistencia"));
         setAttendance({});
         return;
       }
@@ -184,7 +180,7 @@ export function Attendance() {
     setSaving(false);
 
     if (error) {
-      toast.error("No se pudo guardar la asistencia");
+      toast.error(userMessage(error, "No se pudo guardar la asistencia"));
       setAttendance((prev) => ({
         ...prev,
         [playerId]: { ...(prev[playerId] ?? {}), [date]: prevEntry as DayEntry },
@@ -205,7 +201,7 @@ export function Attendance() {
     updateEntry(playerId, { status: "absent", absentReason: reason });
 
   const monthlyLateStats = useMemo(() => {
-    const monthPrefix = new Date().toISOString().slice(0, 7);
+    const monthPrefix = todayLocalISO().slice(0, 7);
     return teamPlayers
       .map((p) => {
         const entries = Object.entries(attendance[p.id] ?? {}).filter(([d]) =>

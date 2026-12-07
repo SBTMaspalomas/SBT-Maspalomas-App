@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Pin, PinOff, Plus, Trash2, Megaphone } from "lucide-react";
 import { toast } from "sonner";
+import { userMessage } from "@/lib/errors";
 
 interface AnnouncementRow {
   id: string;
@@ -14,15 +15,17 @@ interface AnnouncementRow {
   body: string | null;
   pinned: boolean;
   author_id: string | null;
+  /** Nombre del autor, copiado por la base de datos al publicar (así cualquier
+   * familia puede verlo sin tener acceso a los perfiles del personal). */
+  author_name: string | null;
   created_at: string;
 }
 
 export function NewsBoard() {
-  const { user, role } = useAuth();
-  const canManage = role === "admin" || role === "coach";
+  const { user, roles } = useAuth();
+  const canManage = roles.includes("admin") || roles.includes("coach");
 
   const [announcements, setAnnouncements] = useState<AnnouncementRow[]>([]);
-  const [authorNames, setAuthorNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -34,35 +37,18 @@ export function NewsBoard() {
     setLoadError(null);
     const { data, error } = await supabase
       .from("announcements")
-      .select("id, title, body, pinned, author_id, created_at")
+      .select("id, title, body, pinned, author_id, author_name, created_at")
       .order("pinned", { ascending: false })
       .order("created_at", { ascending: false });
 
     if (error) {
       setAnnouncements([]);
-      setLoadError("No se pudo cargar la cartelera.");
+      setLoadError(userMessage(error, "No se pudo cargar la cartelera."));
       setLoading(false);
       return;
     }
 
-    const rows = (data ?? []) as AnnouncementRow[];
-    setAnnouncements(rows);
-
-    // Resolver nombres de autor (admin/coach) para mostrarlos en cada anuncio.
-    const authorIds = Array.from(
-      new Set(rows.map((r) => r.author_id).filter((id): id is string => Boolean(id))),
-    );
-    if (authorIds.length > 0) {
-      const { data: profiles } = await supabase
-        .from("profiles")
-        .select("id, full_name")
-        .in("id", authorIds);
-      const map: Record<string, string> = {};
-      (profiles ?? []).forEach((p) => {
-        if (p.full_name) map[p.id] = p.full_name;
-      });
-      setAuthorNames(map);
-    }
+    setAnnouncements((data ?? []) as AnnouncementRow[]);
     setLoading(false);
   }, []);
 
@@ -97,11 +83,12 @@ export function NewsBoard() {
     const { error } = await supabase.from("announcements").insert({
       title: newTitle.trim(),
       body: newBody.trim() || null,
+      // author_id y author_name los fija la base de datos con el usuario real.
       author_id: user.id,
     });
     setSaving(false);
     if (error) {
-      toast.error("No se pudo publicar el anuncio");
+      toast.error(userMessage(error, "No se pudo publicar el anuncio"));
       return;
     }
     setNewTitle("");
@@ -116,7 +103,7 @@ export function NewsBoard() {
       .update({ pinned: !a.pinned })
       .eq("id", a.id);
     if (error) {
-      toast.error("No se pudo actualizar el anuncio");
+      toast.error(userMessage(error, "No se pudo actualizar el anuncio"));
       return;
     }
     loadData();
@@ -125,17 +112,12 @@ export function NewsBoard() {
   const remove = async (a: AnnouncementRow) => {
     const { error } = await supabase.from("announcements").delete().eq("id", a.id);
     if (error) {
-      toast.error("No se pudo eliminar el anuncio");
+      toast.error(userMessage(error, "No se pudo eliminar el anuncio"));
       return;
     }
     toast.success("Anuncio eliminado");
     loadData();
   };
-
-  const authorLabel = useCallback(
-    (id: string | null) => (id ? (authorNames[id] ?? "Equipo del club") : "Equipo del club"),
-    [authorNames],
-  );
 
   const hasAnnouncements = useMemo(() => announcements.length > 0, [announcements]);
 
@@ -190,7 +172,8 @@ export function NewsBoard() {
                       <div className="font-semibold">{a.title}</div>
                     </div>
                     <div className="mt-0.5 text-xs text-muted-foreground">
-                      {authorLabel(a.author_id)} · {new Date(a.created_at).toLocaleString("es-ES")}
+                      {a.author_name || "Equipo del club"} ·{" "}
+                      {new Date(a.created_at).toLocaleString("es-ES")}
                     </div>
                   </div>
                   {canManage && (

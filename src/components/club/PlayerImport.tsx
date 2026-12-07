@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { userMessage } from "@/lib/errors";
 import {
   UserPlus,
   Upload,
@@ -168,26 +169,23 @@ function ManualAdd({ teams, onDone }: { teams: TeamRow[]; onDone: () => void }) 
           id_document_type: docType || null,
           id_document_number: docNumber.trim() || null,
           team_id: teamId || null,
-        } as any)
+        })
         .select("id")
         .single();
       if (error) throw error;
       if (teamId && data?.id) {
         // Registrar también en la tabla intermedia (equipo principal + player_teams).
-        await supabase
+        const { error: ptErr } = await supabase
           .from("player_teams")
-          .insert({ player_id: data.id, team_id: teamId })
-          .then(({ error: e }) => {
-            if (e && e.code !== "23505") throw e; // ignora duplicado
-          });
+          .insert({ player_id: data.id, team_id: teamId });
+        if (ptErr && ptErr.code !== "23505") throw ptErr; // 23505 = ya estaba
       }
       toast.success(`Jugador "${fullName}" añadido`);
       reset();
       setOpen(false);
       onDone();
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Error desconocido";
-      toast.error(`No se pudo crear el jugador: ${message}`);
+    } catch (err) {
+      toast.error(userMessage(err, "No se pudo crear el jugador"));
     } finally {
       setSaving(false);
     }
@@ -470,6 +468,7 @@ function CsvImport({
     setImporting(true);
     let inserted = 0;
     let failed = 0;
+    let firstError: unknown = null;
     try {
       for (const row of toInsert) {
         const team = row.team ? teamByName.get(normalizeKey(row.team)) : undefined;
@@ -483,11 +482,12 @@ function CsvImport({
             id_document_type: row.id_document_type,
             id_document_number: row.id_document_number,
             team_id: team?.id ?? null,
-          } as any)
+          })
           .select("id")
           .single();
         if (error || !data) {
           failed++;
+          firstError ??= error;
           continue;
         }
         inserted++;
@@ -501,7 +501,10 @@ function CsvImport({
         }
       }
       if (inserted > 0) toast.success(`${inserted} jugador(es) importado(s)`);
-      if (failed > 0) toast.error(`${failed} fila(s) fallaron al insertar`);
+      if (failed > 0)
+        toast.error(
+          `${failed} fila(s) fallaron al insertar. ${userMessage(firstError, "Revisa los datos.")}`,
+        );
       setRows(null);
       onDone();
     } finally {

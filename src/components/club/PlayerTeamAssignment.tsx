@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Edit2, Trophy, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
+import { userMessage } from "@/lib/errors";
 
 interface PlayerRow {
   id: string;
@@ -45,7 +46,7 @@ export function PlayerTeamAssignment({ onChanged }: { onChanged?: () => void } =
   const [loading, setLoading] = useState(true);
 
   const loadData = useCallback(async () => {
-    const [{ data: p }, { data: t }, { data: pt }, { data: fams }] = await Promise.all([
+    const [pRes, tRes, ptRes, famRes] = await Promise.all([
       supabase
         .from("players")
         .select("id, full_name, team_id, family_id, birth_date, user_id")
@@ -54,11 +55,13 @@ export function PlayerTeamAssignment({ onChanged }: { onChanged?: () => void } =
       supabase.from("player_teams").select("player_id, team_id, dorsal"),
       supabase.from("families_meta").select("id, reference_code"),
     ]);
-    if (p) setPlayers(p as PlayerRow[]);
-    if (t) setTeams(t as TeamRow[]);
-    setPlayerTeams((pt ?? []) as PlayerTeamRow[]);
+    const loadErr = pRes.error ?? tRes.error ?? ptRes.error ?? famRes.error;
+    if (loadErr) toast.error(userMessage(loadErr, "No se pudieron cargar los jugadores"));
+    if (pRes.data) setPlayers(pRes.data as PlayerRow[]);
+    if (tRes.data) setTeams(tRes.data as TeamRow[]);
+    setPlayerTeams((ptRes.data ?? []) as PlayerTeamRow[]);
     const codes: Record<string, string> = {};
-    (fams ?? []).forEach((f: any) => {
+    (famRes.data ?? []).forEach((f) => {
       if (f.reference_code) codes[f.id] = f.reference_code;
     });
     setRefCodes(codes);
@@ -69,15 +72,13 @@ export function PlayerTeamAssignment({ onChanged }: { onChanged?: () => void } =
     loadData();
   }, [loadData]);
 
-  // Equipos actualmente asignados a un jugador (join player_teams + compatibilidad
-  // con el "equipo principal" heredado en players.team_id, que puede ser UUID o nombre).
+  // Equipos actualmente asignados a un jugador: player_teams + el «equipo
+  // principal» de players.team_id (desde M2 siempre es el id del equipo).
   const teamsForPlayer = (player: PlayerRow): TeamRow[] => {
     const ids = new Set(
       playerTeams.filter((pt) => pt.player_id === player.id).map((pt) => pt.team_id),
     );
-    const result = teams.filter(
-      (t) => ids.has(t.id) || t.id === player.team_id || t.name === player.team_id,
-    );
+    const result = teams.filter((t) => ids.has(t.id) || t.id === player.team_id);
     // Deduplicar por id
     return Array.from(new Map(result.map((t) => [t.id, t])).values());
   };
@@ -115,7 +116,11 @@ export function PlayerTeamAssignment({ onChanged }: { onChanged?: () => void } =
             (pt) => pt.player_id === player.id && pt.team_id !== teamId,
           );
           const newPrimary = remaining[0]?.team_id ?? null;
-          await supabase.from("players").update({ team_id: newPrimary }).eq("id", player.id);
+          const { error: e2 } = await supabase
+            .from("players")
+            .update({ team_id: newPrimary })
+            .eq("id", player.id);
+          if (e2) throw e2;
         }
       } else {
         const { error } = await supabase
@@ -125,13 +130,19 @@ export function PlayerTeamAssignment({ onChanged }: { onChanged?: () => void } =
         // Si no tenía equipo principal, este pasa a serlo.
         const hasPrimary = teams.some((t) => t.id === player.team_id);
         if (!hasPrimary) {
-          await supabase.from("players").update({ team_id: teamId }).eq("id", player.id);
+          const { error: e2 } = await supabase
+            .from("players")
+            .update({ team_id: teamId })
+            .eq("id", player.id);
+          if (e2) throw e2;
         }
       }
       await loadData();
       onChanged?.();
-    } catch (err: any) {
-      toast.error(`Error al actualizar equipos: ${err.message}`);
+    } catch (err) {
+      toast.error(userMessage(err, "No se pudieron actualizar los equipos"));
+      // Recargamos para mostrar el estado real si una parte sí se guardó.
+      await loadData();
     } finally {
       setSavingTeam(null);
     }
