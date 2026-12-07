@@ -33,13 +33,12 @@ export function useLogoUrl() {
   const [loading, setLoading] = useState(true);
 
   const reload = useCallback(async () => {
-    // La tabla puede no estar en los tipos generados; se accede con cast (patrón del repo).
     const { data, error } = await supabase
-      .from("app_settings" as never)
+      .from("app_settings")
       .select("value")
       .eq("key", LOGO_SETTING_KEY)
       .maybeSingle();
-    const value = (data as { value: string | null } | null)?.value;
+    const value = data?.value;
     if (!error && value) setLogoUrl(value);
     setLoading(false);
   }, []);

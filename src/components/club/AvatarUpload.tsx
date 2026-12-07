@@ -10,6 +10,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { userMessage } from "@/lib/errors";
 import { Camera, Upload, X } from "lucide-react";
 
 interface AvatarUploadProps {
@@ -74,30 +75,31 @@ export function AvatarUpload({ currentUrl, entityId, entityType, onUploaded }: A
 
       if (error) throw error;
 
-      const publicUrl = supabase.storage.from("player-docs").getPublicUrl(data.path).data.publicUrl;
+      // Se guarda la ruta dentro del bucket privado; las vistas la firman al mostrarla.
+      const storedPath = data.path;
 
       // Actualizar en la tabla correspondiente
       if (entityType === "player") {
         const { error: updErr } = await supabase
           .from("players")
-          .update({ avatar_url: publicUrl })
+          .update({ avatar_url: storedPath })
           .eq("id", entityId);
         if (updErr) throw updErr;
       } else {
         const { error: updErr } = await supabase
           .from("profiles")
-          .update({ avatar_url: publicUrl })
+          .update({ avatar_url: storedPath })
           .eq("id", entityId);
         if (updErr) throw updErr;
       }
 
-      onUploaded(publicUrl);
+      onUploaded(storedPath);
       toast.success("Avatar actualizado");
       setOpen(false);
       setPreview(null);
       selectedFile.current = null;
-    } catch (err: any) {
-      toast.error(`Error: ${err.message}`);
+    } catch (err) {
+      toast.error(userMessage(err, "No se pudo actualizar la foto"));
     } finally {
       setUploading(false);
     }

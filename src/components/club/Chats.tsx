@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
+import { userMessage } from "@/lib/errors";
+import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -41,9 +43,7 @@ interface TeamRow {
 }
 interface PlayerRow {
   id: string;
-  full_name: string;
   team_id: string | null;
-  family_id: string | null;
 }
 interface FamilyRow {
   id: string;
@@ -79,11 +79,12 @@ interface ChatsProps {
 }
 
 export function Chats({ initialPrivateFamilyId, onConsumedPrivateChat }: ChatsProps = {}) {
-  const { user, role, roles, fullName, family, activeProfile } = useAuth();
+  const { user, role, roles, fullName, family, activeProfile, selfPlayerId, coachTeamIds } =
+    useAuth();
   const [teams, setTeams] = useState<TeamRow[]>([]);
-  const [players, setPlayers] = useState<PlayerRow[]>([]);
   const [families, setFamilies] = useState<FamilyRow[]>([]);
-  const [coachTeamIds, setCoachTeamIds] = useState<string[]>([]);
+  // Equipos (principal + adicionales) de cada jugador propio: hijos o ficha senior.
+  const [teamsByPlayer, setTeamsByPlayer] = useState<Map<string, string[]>>(new Map());
   const [channelConfig, setChannelConfig] = useState<Map<string, ChatChannelConfig>>(new Map());
   const [groupMsgs, setGroupMsgs] = useState<GroupMsg[]>([]);
   const [privateMsgs, setPrivateMsgs] = useState<PrivateMsg[]>([]);
@@ -101,28 +102,39 @@ export function Chats({ initialPrivateFamilyId, onConsumedPrivateChat }: ChatsPr
     if (!user) return;
     let active = true;
     (async () => {
-      const [teamsR, playersR, familiesR, coachR, configR] = await Promise.all([
+      const ownPlayerIds = [
+        ...(family?.children ?? []).map((c) => c.id),
+        ...(selfPlayerId ? [selfPlayerId] : []),
+      ];
+      const [teamsR, playersR, extraR, familiesR, configR] = await Promise.all([
         supabase.from("teams").select("id, name, category, age_category").order("name"),
-        supabase.from("players").select("id, full_name, team_id, family_id"),
+        ownPlayerIds.length
+          ? supabase.from("players").select("id, team_id").in("id", ownPlayerIds)
+          : Promise.resolve({ data: [] as PlayerRow[], error: null }),
+        ownPlayerIds.length
+          ? supabase.from("player_teams").select("player_id, team_id").in("player_id", ownPlayerIds)
+          : Promise.resolve({ data: [] as { player_id: string; team_id: string }[], error: null }),
         role === "admin"
           ? supabase
               .from("families_meta")
               .select("id, reference_code, head_profile_id, head_email")
               .order("reference_code")
           : Promise.resolve({ data: [], error: null } as { data: FamilyRow[]; error: null }),
-        role === "coach"
-          ? supabase.from("coach_teams").select("team_id").eq("user_id", user.id)
-          : Promise.resolve({ data: [], error: null } as {
-              data: { team_id: string }[];
-              error: null;
-            }),
         supabase.from("chat_channels").select("channel_key, kind, team_id, enabled, status"),
       ]);
       if (!active) return;
       setTeams((teamsR.data ?? []) as TeamRow[]);
-      setPlayers((playersR.data ?? []) as PlayerRow[]);
+      const byPlayer = new Map<string, string[]>();
+      const add = (pid: string, tid: string | null) => {
+        if (!tid) return;
+        const arr = byPlayer.get(pid) ?? [];
+        if (!arr.includes(tid)) arr.push(tid);
+        byPlayer.set(pid, arr);
+      };
+      (playersR.data ?? []).forEach((p) => add(p.id, p.team_id));
+      (extraR.data ?? []).forEach((r) => add(r.player_id, r.team_id));
+      setTeamsByPlayer(byPlayer);
       setFamilies((familiesR.data ?? []) as FamilyRow[]);
-      setCoachTeamIds(((coachR.data ?? []) as { team_id: string }[]).map((r) => String(r.team_id)));
       const cfgMap = new Map<string, ChatChannelConfig>();
       ((configR.data ?? []) as ChatChannelConfig[]).forEach((c) => cfgMap.set(c.channel_key, c));
       setChannelConfig(cfgMap);
@@ -130,14 +142,32 @@ export function Chats({ initialPrivateFamilyId, onConsumedPrivateChat }: ChatsPr
     return () => {
       active = false;
     };
-  }, [user, role]);
+  }, [user, role, family, selfPlayerId]);
 
   // Build channel list
   const channels = useMemo<Channel[]>(() => {
     if (!user || !role) return [];
     const list: Channel[] = [];
     const teamById = new Map(teams.map((t) => [t.id, t]));
-    const teamByAnyKey = (key: string) => teams.find((t) => t.id === key || t.name === key);
+    const teamsOf = (playerId: string) =>
+      (teamsByPlayer.get(playerId) ?? [])
+        .map((id) => teamById.get(id))
+        .filter((x): x is TeamRow => !!x);
+    const teamChannel = (t: TeamRow): Channel => ({
+      id: `team-${t.id}`,
+      kind: "team",
+      teamId: t.id,
+      label: `Equipo · ${t.name}`,
+      icon: Users,
+      canWrite: true,
+    });
+    const readOnlyBroadcast: Channel = {
+      id: "broadcast",
+      kind: "broadcast",
+      label: "Canal de Difusión",
+      icon: Megaphone,
+      canWrite: false,
+    };
 
     // Canales de rol (Administradores / Entrenadores / Staff). El admin participa
     // en los tres; entrenadores y staff en el suyo. Se basan en el array de roles
@@ -215,81 +245,45 @@ export function Chats({ initialPrivateFamilyId, onConsumedPrivateChat }: ChatsPr
         });
     } else if (role === "coach") {
       coachTeamIds.forEach((tid) => {
-        const t = teamByAnyKey(tid);
-        const label = t?.name ?? tid;
-        const teamUuid = t?.id ?? tid;
-        if (!t || !isU12(t)) {
-          list.push({
-            id: `team-${teamUuid}`,
-            kind: "team",
-            teamId: teamUuid,
-            label: `Equipo · ${label}`,
-            icon: Users,
-            canWrite: true,
-          });
-        }
+        const t = teamById.get(tid);
+        if (!t) return;
+        if (!isU12(t)) list.push(teamChannel(t));
         list.push({
-          id: `family-${teamUuid}`,
+          id: `family-${t.id}`,
           kind: "family",
-          teamId: teamUuid,
-          label: `Familias · ${label}`,
+          teamId: t.id,
+          label: `Familias · ${t.name}`,
           icon: Baby,
           canWrite: true,
         });
       });
-      list.push({
-        id: "broadcast",
-        kind: "broadcast",
-        label: "Canal de Difusión",
-        icon: Megaphone,
-        canWrite: true,
-      });
+      list.push({ ...readOnlyBroadcast, canWrite: true });
     } else if (role === "family") {
       const children = family?.children ?? [];
-      // Family channels for every child's team
-      const seenTeams = new Set<string>();
-      children.forEach((c) => {
-        if (!c.team_id) return;
-        const t = teamByAnyKey(c.team_id);
-        const teamUuid = t?.id ?? c.team_id;
-        if (seenTeams.has(teamUuid)) return;
-        seenTeams.add(teamUuid);
-        const label = t?.name ?? c.team_id;
-        if (isChildProfile) {
-          if (currentChildId !== c.id) return;
-          // Player profile: only shows team chat if NOT U12
-          if (t && !isU12(t)) {
+      if (isChildProfile) {
+        // Perfil del hijo: solo el chat de sus equipos que no sean U12.
+        teamsOf(currentChildId ?? "")
+          .filter((t) => !isU12(t))
+          .forEach((t) => list.push(teamChannel(t)));
+      } else {
+        // Adulto responsable: chat de familias de cada equipo de sus hijos y,
+        // si el equipo no es U12, también el chat de equipo (decisión P4).
+        children.forEach((c) =>
+          teamsOf(c.id).forEach((t) => {
             list.push({
-              id: `team-${teamUuid}`,
-              kind: "team",
-              teamId: teamUuid,
-              label: `Equipo · ${label}`,
-              icon: Users,
+              id: `family-${t.id}`,
+              kind: "family",
+              teamId: t.id,
+              label: `Familias · ${t.name}`,
+              icon: Baby,
               canWrite: true,
             });
-          }
-        } else {
-          // Adult family: family channel always. Team chat only visible for adults if team is not U12 (RLS enforces).
-          list.push({
-            id: `family-${teamUuid}`,
-            kind: "family",
-            teamId: teamUuid,
-            label: `Familias · ${label}`,
-            icon: Baby,
-            canWrite: true,
-          });
-        }
-      });
-      if (!isChildProfile) {
-        list.push({
-          id: "broadcast",
-          kind: "broadcast",
-          label: "Canal de Difusión",
-          icon: Megaphone,
-          canWrite: false,
-        });
+            if (!isU12(t)) list.push(teamChannel(t));
+          }),
+        );
+        list.push(readOnlyBroadcast);
       }
-      // Private admin chat (adult only)
+      // Chat privado con la administración (solo adulto).
       if (isAdultFamily && family) {
         list.push({
           id: `private-${family.id}`,
@@ -300,20 +294,14 @@ export function Chats({ initialPrivateFamilyId, onConsumedPrivateChat }: ChatsPr
           canWrite: true,
         });
       }
-    } else if (role === "player") {
-      // Standalone player: team chat only if not U12 based on their linked player
-      const me = players.find((p) => p.id === user.id) ?? null;
-      const t = me?.team_id ? teamByAnyKey(me.team_id) : null;
-      if (t && !isU12(t)) {
-        list.push({
-          id: `team-${t.id}`,
-          kind: "team",
-          teamId: t.id,
-          label: `Equipo · ${t.name}`,
-          icon: Users,
-          canWrite: true,
-        });
+    } else if (role === "senior" || role === "staff") {
+      // Senior: chat de sus equipos (no U12). Ambos: difusión en solo lectura.
+      if (role === "senior" && selfPlayerId) {
+        teamsOf(selfPlayerId)
+          .filter((t) => !isU12(t))
+          .forEach((t) => list.push(teamChannel(t)));
       }
+      list.push(readOnlyBroadcast);
     }
 
     // Aplica la configuración del administrador a los canales gestionables:
@@ -338,7 +326,8 @@ export function Chats({ initialPrivateFamilyId, onConsumedPrivateChat }: ChatsPr
     teams,
     coachTeamIds,
     families,
-    players,
+    teamsByPlayer,
+    selfPlayerId,
     family,
     isChildProfile,
     isAdultFamily,
@@ -489,7 +478,7 @@ export function Chats({ initialPrivateFamilyId, onConsumedPrivateChat }: ChatsPr
         .select("id, sender_id, receiver_family_id, message_text, is_read, created_at")
         .single();
       if (error) {
-        console.error("Chats: error enviando mensaje privado", error);
+        toast.error(userMessage(error, "No se pudo enviar el mensaje"));
         setText(body);
         return;
       }
@@ -505,13 +494,15 @@ export function Chats({ initialPrivateFamilyId, onConsumedPrivateChat }: ChatsPr
           channel_type: channel.kind,
           team_id: channel.teamId ?? null,
           sender_id: user.id,
+          // El nombre definitivo lo pone la base de datos a partir del perfil
+          // (no se puede suplantar a otro remitente).
           sender_name: fullName || user.email || "Usuario",
           message_text: body,
         })
         .select("id, channel_type, team_id, sender_id, sender_name, message_text, created_at")
         .single();
       if (error) {
-        console.error("Chats: error enviando mensaje", error);
+        toast.error(userMessage(error, "No se pudo enviar el mensaje"));
         setText(body);
         return;
       }

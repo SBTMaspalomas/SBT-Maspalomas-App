@@ -79,8 +79,8 @@ export function LogoSettings() {
       const publicUrl = supabase.storage.from("branding").getPublicUrl(data.path).data.publicUrl;
 
       const { error: upsertErr } = await supabase
-        .from("app_settings" as never)
-        .upsert({ key: LOGO_SETTING_KEY, value: publicUrl } as never, { onConflict: "key" });
+        .from("app_settings")
+        .upsert({ key: LOGO_SETTING_KEY, value: publicUrl }, { onConflict: "key" });
       if (upsertErr) throw upsertErr;
 
       emitLogoUpdated(publicUrl);

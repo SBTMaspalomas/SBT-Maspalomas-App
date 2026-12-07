@@ -1,92 +1,201 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { toast } from "sonner";
+import {
+  Upload,
+  CheckCircle2,
+  Clock,
+  XCircle,
+  FileText,
+  Eye,
+  Copy,
+  Landmark,
+  Send,
+  Download,
+  RefreshCw,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useSignedPlayerDocs } from "@/lib/storage";
+import { useSignedPlayerDocs, uploadOwnDoc } from "@/lib/storage";
 import { useAuth } from "@/lib/auth-context";
+import { userMessage } from "@/lib/errors";
+import { deadlineToDate, seasonFor, todayLocalISO } from "@/lib/dates";
+import { downloadCsv } from "@/lib/csvExport";
+import { usePaymentInfo } from "@/hooks/use-club-settings";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { toast } from "sonner";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
-  Upload,
-  Download,
-  CheckCircle2,
-  Clock,
-  XCircle,
-  DollarSign,
-  FileText,
-  Eye,
-} from "lucide-react";
-import { CuotaAnual, FeeSchedulesEditor, feeTypeForCategory, type FeeType } from "./CuotaAnual";
+  CuotaAnual,
+  FeeSchedulesEditor,
+  feeTypeForCategory,
+  useFeeSchedules,
+  type FeeType,
+} from "./CuotaAnual";
+
+type PaymentStatus = "pending" | "paid" | "rejected";
 
 interface Payment {
   id: string;
-  player_id: string;
-  player_name: string;
+  player_id: string | null;
+  family_id: string | null;
+  player_name: string | null;
   amount: number;
   period: string;
-  status: "pending" | "paid" | "rejected";
-  receipt_url?: string;
+  status: PaymentStatus;
+  receipt_url: string | null;
   created_at: string;
-  paid_at?: string;
+  paid_at: string | null;
+  season: string | null;
+  fee_type: string | null;
+  installment_no: number | null;
+  due_date: string | null;
 }
 
-interface Player {
-  id: string;
-  full_name: string;
-  team_id?: string;
-  family_id?: string;
-}
-
-interface Team {
-  id: string;
-  name: string;
-}
-
-const statusConfig = {
+const statusConfig: Record<PaymentStatus, { label: string; icon: typeof Clock; color: string }> = {
   pending: {
     label: "Pendiente",
     icon: Clock,
-    color: "bg-yellow-50 text-yellow-700 border-yellow-200",
+    color: "border-yellow-500/30 bg-yellow-500/10 text-yellow-400",
   },
   paid: {
     label: "Pagado",
     icon: CheckCircle2,
-    color: "bg-green-50 text-green-700 border-green-200",
+    color: "border-green-500/30 bg-green-500/10 text-green-400",
   },
-  rejected: { label: "Rechazado", icon: XCircle, color: "bg-red-50 text-red-700 border-red-200" },
+  rejected: {
+    label: "Rechazado",
+    icon: XCircle,
+    color: "border-red-500/30 bg-red-500/10 text-red-400",
+  },
 };
 
-// ==================== ADMIN DASHBOARD ====================
+const euros = (n: number) => `${Number(n).toFixed(2)} €`;
+const fmtDate = (d: string | null) =>
+  d ? new Date(`${d}T00:00:00`).toLocaleDateString("es-ES") : "—";
+
+/** Estado visible de una cuota pendiente: ¿tiene justificante en revisión? */
+function pendingLabel(p: Payment): string {
+  if (p.status !== "pending") return statusConfig[p.status].label;
+  return p.receipt_url ? "Justificante en revisión" : "Pendiente de pago";
+}
+
+// ==================== EMISIÓN DE CUOTAS (ADMIN) ====================
+function EmitSeasonFees({ onEmitted }: { onEmitted: () => void }) {
+  const { schedules } = useFeeSchedules();
+  const [season, setSeason] = useState(seasonFor());
+  const [dates, setDates] = useState<[string, string, string]>(["", "", ""]);
+  const [busy, setBusy] = useState(false);
+
+  // Propone las fechas a partir de los plazos configurados (p. ej. «15 Sep»).
+  useEffect(() => {
+    const d = schedules.federado.deadlines;
+    setDates([
+      deadlineToDate(d[0], season) ?? "",
+      deadlineToDate(d[1], season) ?? "",
+      deadlineToDate(d[2], season) ?? "",
+    ]);
+  }, [season, schedules]);
+
+  const emit = async () => {
+    if (!/^\d{4}-\d{4}$/.test(season)) return toast.error("La temporada debe ser AAAA-AAAA");
+    if (dates.some((d) => !d)) return toast.error("Indica las tres fechas límite");
+    setBusy(true);
+    const { data, error } = await supabase.rpc("emit_season_fees", {
+      _season: season,
+      _due_dates: dates,
+      _player_ids: null,
+    });
+    setBusy(false);
+    if (error) return toast.error(userMessage(error, "No se pudieron emitir las cuotas"));
+    toast.success(
+      data
+        ? `Se han emitido ${data} cuotas nuevas.`
+        : "No había cuotas nuevas que emitir (ya estaban emitidas).",
+    );
+    onEmitted();
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Send className="h-4 w-4" /> Emitir cuotas de la temporada
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <p className="text-xs text-muted-foreground">
+          Crea los tres plazos de cada jugador que tenga equipo asignado, con el importe de su tipo
+          de cuota (Senior, Federado o Escuela). Se puede repetir sin miedo: no duplica las cuotas
+          ya emitidas, así que sirve también para los jugadores que se incorporen más tarde.
+        </p>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+          <div>
+            <Label htmlFor="emit-season">Temporada</Label>
+            <Input id="emit-season" value={season} onChange={(e) => setSeason(e.target.value)} />
+          </div>
+          {[0, 1, 2].map((i) => (
+            <div key={i}>
+              <Label htmlFor={`emit-d${i}`}>Fecha límite plazo {i + 1}</Label>
+              <Input
+                id={`emit-d${i}`}
+                type="date"
+                value={dates[i]}
+                onChange={(e) =>
+                  setDates((prev) => {
+                    const next = [...prev] as [string, string, string];
+                    next[i] = e.target.value;
+                    return next;
+                  })
+                }
+              />
+            </div>
+          ))}
+        </div>
+        <Button onClick={emit} disabled={busy}>
+          {busy ? "Emitiendo…" : "Emitir cuotas"}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ==================== ADMIN ====================
 export function PaymentsAdmin() {
   const [payments, setPayments] = useState<Payment[]>([]);
-  const [players, setPlayers] = useState<Player[]>([]);
-  const [teams, setTeams] = useState<Team[]>([]);
+  const [playerTeam, setPlayerTeam] = useState<Map<string, string>>(new Map());
+  const [teams, setTeams] = useState<Array<{ id: string; name: string }>>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null);
-  const [showDetails, setShowDetails] = useState(false);
-  // Bucket privado: URLs firmadas para ver los comprobantes.
-  const signedReceipts = useSignedPlayerDocs(payments.map((p) => p.receipt_url));
+  const [selected, setSelected] = useState<Payment | null>(null);
+  const [fSeason, setFSeason] = useState("all");
+  const [fStatus, setFStatus] = useState("all");
+  const [fTeam, setFTeam] = useState("all");
+  const [search, setSearch] = useState("");
+  const signedReceipts = useSignedPlayerDocs(selected ? [selected.receipt_url] : []);
 
   const loadData = useCallback(async () => {
     setLoading(true);
-
     const [paymentsRes, playersRes, teamsRes] = await Promise.all([
       supabase.from("payments").select("*").order("created_at", { ascending: false }),
-      supabase.from("players").select("id, full_name, team_id, family_id"),
-      supabase.from("teams").select("id, name"),
+      supabase.from("players").select("id, team_id"),
+      supabase.from("teams").select("id, name").order("name"),
     ]);
-
-    setPayments((paymentsRes.data || []) as Payment[]);
-    setPlayers((playersRes.data || []) as Player[]);
-    setTeams((teamsRes.data || []) as Team[]);
+    if (paymentsRes.error) toast.error(userMessage(paymentsRes.error, "Error al cargar cuotas"));
+    setPayments((paymentsRes.data ?? []) as Payment[]);
+    setPlayerTeam(
+      new Map(
+        (playersRes.data ?? []).filter((p) => p.team_id).map((p) => [p.id, p.team_id as string]),
+      ),
+    );
+    setTeams(teamsRes.data ?? []);
     setLoading(false);
   }, []);
 
@@ -94,111 +203,174 @@ export function PaymentsAdmin() {
     loadData();
   }, [loadData]);
 
-  const updatePaymentStatus = async (
-    paymentId: string,
-    status: "pending" | "paid" | "rejected",
-  ) => {
+  const updatePaymentStatus = async (paymentId: string, status: PaymentStatus) => {
     const { error } = await supabase
       .from("payments")
       .update({ status, paid_at: status === "paid" ? new Date().toISOString() : null })
       .eq("id", paymentId);
-
-    if (error) {
-      toast.error("Error al actualizar pago");
-      return;
-    }
-
-    toast.success(`Pago marcado como ${statusConfig[status].label}`);
-    setShowDetails(false);
+    if (error) return toast.error(userMessage(error, "Error al actualizar la cuota"));
+    toast.success(`Cuota marcada como «${statusConfig[status].label}»`);
+    setSelected(null);
     loadData();
   };
 
-  const stats = {
-    total: payments.length,
-    pending: payments.filter((p) => p.status === "pending").length,
-    paid: payments.filter((p) => p.status === "paid").length,
-    rejected: payments.filter((p) => p.status === "rejected").length,
-  };
+  const seasons = useMemo(
+    () => Array.from(new Set(payments.map((p) => p.season).filter(Boolean))) as string[],
+    [payments],
+  );
+  const teamName = (id: string | undefined) => teams.find((t) => t.id === id)?.name ?? "";
 
-  const totalAmount = payments.reduce((sum, p) => sum + p.amount, 0);
-  const paidAmount = payments
+  const filtered = payments.filter((p) => {
+    if (fSeason !== "all" && p.season !== fSeason) return false;
+    if (fStatus === "review" && !(p.status === "pending" && p.receipt_url)) return false;
+    if (fStatus !== "all" && fStatus !== "review" && p.status !== fStatus) return false;
+    if (fTeam !== "all" && (!p.player_id || playerTeam.get(p.player_id) !== fTeam)) return false;
+    if (search && !(p.player_name ?? "").toLowerCase().includes(search.toLowerCase()))
+      return false;
+    return true;
+  });
+
+  const totalAmount = filtered.reduce((sum, p) => sum + Number(p.amount), 0);
+  const paidAmount = filtered
     .filter((p) => p.status === "paid")
-    .reduce((sum, p) => sum + p.amount, 0);
+    .reduce((sum, p) => sum + Number(p.amount), 0);
+  const inReview = filtered.filter((p) => p.status === "pending" && p.receipt_url).length;
+
+  const exportCsv = () =>
+    downloadCsv(
+      `cuotas_${todayLocalISO()}.csv`,
+      ["Jugador", "Equipo", "Temporada", "Concepto", "Importe", "Vence", "Estado", "Pagado el"],
+      filtered.map((p) => [
+        p.player_name,
+        teamName(p.player_id ? playerTeam.get(p.player_id) : undefined),
+        p.season,
+        p.period,
+        Number(p.amount).toFixed(2).replace(".", ","),
+        p.due_date,
+        pendingLabel(p),
+        p.paid_at ? p.paid_at.slice(0, 10) : "",
+      ]),
+    );
 
   return (
     <div className="space-y-4">
-      {/* Configuración de cuotas (editable por el administrador) */}
       <FeeSchedulesEditor />
+      <EmitSeasonFees onEmitted={loadData} />
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Card className="p-3">
-          <div className="text-xs text-muted-foreground">Total</div>
-          <div className="text-lg font-bold">{stats.total}</div>
+          <div className="text-xs text-muted-foreground">Cuotas (filtro)</div>
+          <div className="text-lg font-bold">{filtered.length}</div>
         </Card>
         <Card className="p-3">
-          <div className="text-xs text-muted-foreground">Pendientes</div>
-          <div className="text-lg font-bold text-yellow-600">{stats.pending}</div>
+          <div className="text-xs text-muted-foreground">Justificantes por revisar</div>
+          <div className="text-lg font-bold text-yellow-500">{inReview}</div>
         </Card>
         <Card className="p-3">
-          <div className="text-xs text-muted-foreground">Pagados</div>
-          <div className="text-lg font-bold text-green-600">{stats.paid}</div>
+          <div className="text-xs text-muted-foreground">Importe total</div>
+          <div className="text-lg font-bold">{euros(totalAmount)}</div>
         </Card>
         <Card className="p-3">
-          <div className="text-xs text-muted-foreground">Rechazados</div>
-          <div className="text-lg font-bold text-red-600">{stats.rejected}</div>
+          <div className="text-xs text-muted-foreground">Cobrado</div>
+          <div className="text-lg font-bold text-green-500">{euros(paidAmount)}</div>
         </Card>
       </div>
 
-      {/* Amount Summary */}
-      <Card className="p-4">
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <div className="text-xs text-muted-foreground">Monto Total</div>
-            <div className="text-2xl font-bold">{totalAmount.toFixed(2)}€</div>
-          </div>
-          <div>
-            <div className="text-xs text-muted-foreground">Monto Pagado</div>
-            <div className="text-2xl font-bold text-green-600">{paidAmount.toFixed(2)}€</div>
-          </div>
-        </div>
-      </Card>
-
-      {/* Payments List */}
       <Card>
-        <CardHeader>
-          <CardTitle>Gestión de Pagos</CardTitle>
+        <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <CardTitle>Gestión de cuotas</CardTitle>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={exportCsv} disabled={!filtered.length}>
+              <Download className="mr-1 h-4 w-4" /> Exportar
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={loadData}
+              disabled={loading}
+              aria-label="Recargar"
+            >
+              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            </Button>
+          </div>
         </CardHeader>
-        <CardContent className="space-y-2">
+        <CardContent className="space-y-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+            <Input
+              placeholder="Buscar jugador…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              aria-label="Buscar jugador"
+            />
+            <Select value={fSeason} onValueChange={setFSeason}>
+              <SelectTrigger aria-label="Temporada">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todas las temporadas</SelectItem>
+                {seasons.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {s}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={fStatus} onValueChange={setFStatus}>
+              <SelectTrigger aria-label="Estado">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos los estados</SelectItem>
+                <SelectItem value="review">Justificante por revisar</SelectItem>
+                <SelectItem value="pending">Pendientes</SelectItem>
+                <SelectItem value="paid">Pagadas</SelectItem>
+                <SelectItem value="rejected">Rechazadas</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={fTeam} onValueChange={setFTeam}>
+              <SelectTrigger aria-label="Equipo">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos los equipos</SelectItem>
+                {teams.map((t) => (
+                  <SelectItem key={t.id} value={t.id}>
+                    {t.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
           {loading ? (
-            <p className="text-sm text-muted-foreground text-center py-4">Cargando...</p>
-          ) : payments.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-4">
-              No hay pagos registrados
+            <p className="py-4 text-center text-sm text-muted-foreground">Cargando...</p>
+          ) : filtered.length === 0 ? (
+            <p className="py-4 text-center text-sm text-muted-foreground">
+              No hay cuotas con estos filtros
             </p>
           ) : (
-            payments.map((payment) => {
+            filtered.map((payment) => {
               const config = statusConfig[payment.status];
               const Icon = config.icon;
-
               return (
                 <button
                   key={payment.id}
-                  onClick={() => {
-                    setSelectedPayment(payment);
-                    setShowDetails(true);
-                  }}
-                  className="w-full text-left p-3 rounded-lg border border-border hover:border-primary hover:bg-primary/5 transition"
+                  onClick={() => setSelected(payment)}
+                  className="w-full rounded-lg border border-border p-3 text-left transition hover:border-primary hover:bg-primary/5"
                 >
                   <div className="flex items-center justify-between gap-3">
-                    <div className="flex-1 min-w-0">
-                      <div className="font-medium text-sm">{payment.player_name}</div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-medium">{payment.player_name}</div>
                       <div className="text-xs text-muted-foreground">
-                        {payment.period} · {payment.amount}€
+                        {payment.period} · {euros(payment.amount)}
+                        {payment.due_date && ` · vence ${fmtDate(payment.due_date)}`}
                       </div>
                     </div>
+                    {payment.receipt_url && payment.status === "pending" && (
+                      <FileText className="h-4 w-4 text-yellow-500" aria-label="Con justificante" />
+                    )}
                     <Badge variant="outline" className={config.color}>
-                      <Icon className="h-3 w-3 mr-1" />
+                      <Icon className="mr-1 h-3 w-3" />
                       {config.label}
                     </Badge>
                   </div>
@@ -209,73 +381,72 @@ export function PaymentsAdmin() {
         </CardContent>
       </Card>
 
-      {/* Detail Dialog */}
-      <Dialog open={showDetails} onOpenChange={setShowDetails}>
+      <Dialog open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{selectedPayment?.player_name}</DialogTitle>
+            <DialogTitle>{selected?.player_name}</DialogTitle>
           </DialogHeader>
-          {selectedPayment && (
+          {selected && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <div>
-                  <span className="text-muted-foreground">Período:</span>
-                  <p className="font-medium">{selectedPayment.period}</p>
+                  <span className="text-muted-foreground">Concepto:</span>
+                  <p className="font-medium">{selected.period}</p>
                 </div>
                 <div>
-                  <span className="text-muted-foreground">Monto:</span>
-                  <p className="font-medium">{selectedPayment.amount}€</p>
+                  <span className="text-muted-foreground">Importe:</span>
+                  <p className="font-medium">{euros(selected.amount)}</p>
                 </div>
                 <div>
                   <span className="text-muted-foreground">Estado:</span>
-                  <p className="font-medium">{statusConfig[selectedPayment.status].label}</p>
+                  <p className="font-medium">{pendingLabel(selected)}</p>
                 </div>
                 <div>
-                  <span className="text-muted-foreground">Fecha:</span>
-                  <p className="font-medium">
-                    {new Date(selectedPayment.created_at).toLocaleDateString("es-ES")}
-                  </p>
+                  <span className="text-muted-foreground">Vence:</span>
+                  <p className="font-medium">{fmtDate(selected.due_date)}</p>
                 </div>
               </div>
 
-              {selectedPayment.receipt_url && signedReceipts.get(selectedPayment.receipt_url) && (
-                <div className="border border-border rounded p-3">
-                  <div className="text-sm font-medium mb-2">Comprobante</div>
-                  <a
-                    href={signedReceipts.get(selectedPayment.receipt_url)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-2 text-sm text-primary hover:underline"
-                  >
-                    <FileText className="h-4 w-4" />
-                    Ver comprobante
-                  </a>
+              {selected.receipt_url ? (
+                <div className="rounded border border-border p-3">
+                  <div className="mb-2 text-sm font-medium">Justificante</div>
+                  {signedReceipts.get(selected.receipt_url) ? (
+                    <a
+                      href={signedReceipts.get(selected.receipt_url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-2 text-sm text-primary hover:underline"
+                    >
+                      <FileText className="h-4 w-4" /> Ver justificante
+                    </a>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">Preparando…</span>
+                  )}
                 </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">Sin justificante.</p>
               )}
 
               <div className="flex gap-2">
                 <Button
                   variant="outline"
-                  onClick={() => updatePaymentStatus(selectedPayment.id, "pending")}
+                  onClick={() => updatePaymentStatus(selected.id, "pending")}
                   className="flex-1"
                 >
-                  <Clock className="h-4 w-4 mr-2" />
-                  Pendiente
+                  <Clock className="mr-2 h-4 w-4" /> Pendiente
                 </Button>
                 <Button
                   className="flex-1 bg-green-600 hover:bg-green-700"
-                  onClick={() => updatePaymentStatus(selectedPayment.id, "paid")}
+                  onClick={() => updatePaymentStatus(selected.id, "paid")}
                 >
-                  <CheckCircle2 className="h-4 w-4 mr-2" />
-                  Aprobar
+                  <CheckCircle2 className="mr-2 h-4 w-4" /> Pagada
                 </Button>
                 <Button
                   variant="destructive"
-                  onClick={() => updatePaymentStatus(selectedPayment.id, "rejected")}
+                  onClick={() => updatePaymentStatus(selected.id, "rejected")}
                   className="flex-1"
                 >
-                  <XCircle className="h-4 w-4 mr-2" />
-                  Rechazar
+                  <XCircle className="mr-2 h-4 w-4" /> Rechazar
                 </Button>
               </div>
             </div>
@@ -286,27 +457,89 @@ export function PaymentsAdmin() {
   );
 }
 
-// ==================== PARENT/FAMILY DASHBOARD ====================
+// ==================== CÓMO PAGAR (FAMILIA/SENIOR) ====================
+function HowToPay() {
+  const { info, loading } = usePaymentInfo();
+  if (loading) return null;
+  if (!info.iban && !info.bizum) {
+    return (
+      <Card className="p-4 text-sm text-muted-foreground">
+        El club todavía no ha publicado los datos para pagar. Consulta con la administración.
+      </Card>
+    );
+  }
+  const copy = async (text: string, what: string) => {
+    try {
+      await navigator.clipboard.writeText(text.replace(/\s/g, ""));
+      toast.success(`${what} copiado`);
+    } catch {
+      toast.error("No se pudo copiar");
+    }
+  };
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Landmark className="h-4 w-4" /> Cómo pagar
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2 text-sm">
+        {info.iban && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-muted-foreground">Transferencia:</span>
+            <span className="font-mono font-semibold">{info.iban}</span>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7"
+              onClick={() => copy(info.iban, "IBAN")}
+              aria-label="Copiar IBAN"
+            >
+              <Copy className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        )}
+        {info.holder && (
+          <div>
+            <span className="text-muted-foreground">Titular:</span> {info.holder}
+          </div>
+        )}
+        {info.bizum && (
+          <div>
+            <span className="text-muted-foreground">Bizum:</span>{" "}
+            <span className="font-semibold">{info.bizum}</span>
+          </div>
+        )}
+        {info.concept && (
+          <div>
+            <span className="text-muted-foreground">Concepto:</span> {info.concept}
+          </div>
+        )}
+        <p className="text-xs text-muted-foreground">
+          Después de pagar, sube el justificante en la cuota correspondiente.
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ==================== FAMILIA / SENIOR ====================
 export function PaymentsParent({ playerId }: { playerId?: string } = {}) {
   const { user, family } = useAuth();
+  const { schedules } = useFeeSchedules();
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [feeTypes, setFeeTypes] = useState<FeeType[]>([]);
-  // Bucket privado: URLs firmadas para ver los comprobantes.
   const signedReceipts = useSignedPlayerDocs(payments.map((p) => p.receipt_url));
 
-  // Determinar las cuotas aplicables según los equipos principales de los hijos/as
-  // (familia) o del propio jugador SENIOR (playerId). A un adulto sin jugadores con
-  // equipo no se le muestra ninguna referencia a cuotas.
+  // Tipos de cuota aplicables según el equipo de los hijos o del propio senior.
   useEffect(() => {
     let cancelled = false;
     (async () => {
       let teamIds = (family?.children ?? [])
         .map((c) => c.team_id)
         .filter((id): id is string => Boolean(id));
-
-      // Jugador SENIOR: derivar su equipo desde su propia ficha.
       if (teamIds.length === 0 && playerId) {
         const { data: self } = await supabase
           .from("players")
@@ -315,39 +548,32 @@ export function PaymentsParent({ playerId }: { playerId?: string } = {}) {
           .maybeSingle();
         if (self?.team_id) teamIds = [self.team_id];
       }
-
       if (cancelled) return;
-      if (teamIds.length === 0) {
-        setFeeTypes([]);
-        return;
-      }
-
-      const { data, error } = await supabase.from("teams").select("id, category").in("id", teamIds);
-      if (cancelled) return;
-      if (error || !data) {
-        setFeeTypes([]);
-        return;
-      }
-      setFeeTypes(data.map((t) => feeTypeForCategory((t as { category?: string }).category)));
+      if (teamIds.length === 0) return setFeeTypes([]);
+      const { data } = await supabase.from("teams").select("id, category").in("id", teamIds);
+      if (!cancelled) setFeeTypes((data ?? []).map((t) => feeTypeForCategory(t.category)));
     })();
-
     return () => {
       cancelled = true;
     };
   }, [family?.children, playerId]);
 
   const loadPayments = useCallback(async () => {
-    // Familia: cuotas por family_id. Jugador SENIOR (sin familia): por player_id.
-    if (!family?.id && !playerId) return;
-
+    // Familia: cuotas por family_id. Jugador SENIOR: por player_id.
+    if (!family?.id && !playerId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
-    let query = supabase.from("payments").select("*").order("created_at", { ascending: false });
+    let query = supabase
+      .from("payments")
+      .select("*")
+      .order("season", { ascending: false })
+      .order("installment_no", { ascending: true });
     query = family?.id ? query.eq("family_id", family.id) : query.eq("player_id", playerId!);
     const { data, error } = await query;
-
-    if (!error) {
-      setPayments((data || []) as Payment[]);
-    }
+    if (error) toast.error(userMessage(error, "No se pudieron cargar tus cuotas"));
+    setPayments((data ?? []) as Payment[]);
     setLoading(false);
   }, [family?.id, playerId]);
 
@@ -356,168 +582,207 @@ export function PaymentsParent({ playerId }: { playerId?: string } = {}) {
   }, [loadPayments]);
 
   const handleUploadReceipt = async (paymentId: string, file: File) => {
-    if (!file) return;
-
+    if (!user) return;
     setUploadingId(paymentId);
-
-    // Upload to Storage
-    const filePath = `payments/${paymentId}/${file.name}`;
-    const { error: uploadError } = await supabase.storage
-      .from("player-docs")
-      .upload(filePath, file, { upsert: true });
-
-    if (uploadError) {
-      toast.error("Error al subir comprobante");
+    try {
+      // Carpeta propia del usuario: es lo que permiten las reglas de Storage.
+      const path = await uploadOwnDoc(user.id, `payments/${paymentId}`, file, file.name);
+      const { error } = await supabase
+        .from("payments")
+        .update({ receipt_url: path, status: "pending" })
+        .eq("id", paymentId);
+      if (error) throw error;
+      toast.success("Justificante enviado. El club lo revisará.");
+      loadPayments();
+    } catch (err) {
+      toast.error(userMessage(err, "No se pudo subir el justificante"));
+    } finally {
       setUploadingId(null);
-      return;
     }
+  };
 
-    // Get public URL
-    const { data } = supabase.storage.from("player-docs").getPublicUrl(filePath);
-
-    // Update payment with receipt URL
-    const { error: updateError } = await supabase
-      .from("payments")
-      .update({ receipt_url: data.publicUrl, status: "pending" })
-      .eq("id", paymentId);
-
-    if (updateError) {
-      toast.error("Error al guardar comprobante");
-      setUploadingId(null);
+  const chooseSingle = async (pId: string, season: string, amount: number) => {
+    if (
+      !window.confirm(
+        `Se sustituirán los tres plazos por un pago único de ${euros(amount)}. ¿Continuar?`,
+      )
+    )
       return;
-    }
-
-    toast.success("Comprobante subido correctamente");
-    setUploadingId(null);
+    const { error } = await supabase.rpc("choose_single_payment", {
+      _player_id: pId,
+      _season: season,
+    });
+    if (error) return toast.error(userMessage(error, "No se pudo cambiar a pago único"));
+    toast.success("Cambiado a pago único");
     loadPayments();
   };
 
-  const stats = {
-    total: payments.length,
-    pending: payments.filter((p) => p.status === "pending").length,
-    paid: payments.filter((p) => p.status === "paid").length,
-  };
+  // Agrupar por jugador y temporada.
+  const groups = useMemo(() => {
+    const map = new Map<string, Payment[]>();
+    for (const p of payments) {
+      const key = `${p.player_id ?? p.player_name}|${p.season ?? "—"}`;
+      map.set(key, [...(map.get(key) ?? []), p]);
+    }
+    return Array.from(map.values());
+  }, [payments]);
 
-  const totalAmount = payments.reduce((sum, p) => sum + p.amount, 0);
+  const today = todayLocalISO();
+  const pendingAmount = payments
+    .filter((p) => p.status !== "paid")
+    .reduce((s, p) => s + Number(p.amount), 0);
   const paidAmount = payments
     .filter((p) => p.status === "paid")
-    .reduce((sum, p) => sum + p.amount, 0);
-  const pendingAmount = totalAmount - paidAmount;
+    .reduce((s, p) => s + Number(p.amount), 0);
+  const allPaid = payments.length > 0 && payments.every((p) => p.status === "paid");
 
   return (
     <div className="space-y-4">
-      {/* Cuota anual (informativa) — solo la(s) del equipo principal de los hijos/as */}
+      <HowToPay />
       <CuotaAnual types={feeTypes} />
 
-      {/* Status Summary */}
-      <Card className="p-4 bg-gradient-to-r from-primary/10 to-primary/5">
+      <Card className="bg-gradient-to-r from-primary/10 to-primary/5 p-4">
         <div className="flex items-center justify-between">
           <div>
-            <div className="text-sm text-muted-foreground">Estado General</div>
-            <div className="text-2xl font-bold mt-1">
-              {stats.total > 0 && stats.paid === stats.total
-                ? "✓ Al día"
-                : `${stats.pending} pendientes`}
+            <div className="text-sm text-muted-foreground">Estado general</div>
+            <div className="mt-1 text-2xl font-bold">
+              {payments.length === 0
+                ? "Sin cuotas emitidas"
+                : allPaid
+                  ? "✓ Al día"
+                  : `${payments.filter((p) => p.status !== "paid").length} por pagar`}
             </div>
           </div>
           <div className="text-right">
-            <div className="text-xs text-muted-foreground">Importe pendiente</div>
-            <div className="text-2xl font-bold text-orange-600">{pendingAmount.toFixed(2)}€</div>
+            <div className="text-xs text-muted-foreground">Pagado / pendiente</div>
+            <div className="text-lg font-bold">
+              <span className="text-green-500">{euros(paidAmount)}</span> /{" "}
+              <span className="text-orange-500">{euros(pendingAmount)}</span>
+            </div>
           </div>
         </div>
       </Card>
 
-      {/* Amount Cards */}
-      <div className="grid grid-cols-3 gap-2">
-        <Card className="p-3">
-          <div className="text-xs text-muted-foreground">Importe total</div>
-          <div className="text-lg font-bold">{totalAmount.toFixed(2)}€</div>
-        </Card>
-        <Card className="p-3 border-green-200">
-          <div className="text-xs text-green-700">Pagado</div>
-          <div className="text-lg font-bold text-green-600">{paidAmount.toFixed(2)}€</div>
-        </Card>
-        <Card className="p-3 border-orange-200">
-          <div className="text-xs text-orange-700">Pendiente</div>
-          <div className="text-lg font-bold text-orange-600">{pendingAmount.toFixed(2)}€</div>
-        </Card>
-      </div>
-
-      {/* Payments List */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Mis Pagos</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          {loading ? (
-            <p className="text-sm text-muted-foreground text-center py-4">Cargando...</p>
-          ) : payments.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-4">
-              No hay pagos pendientes
-            </p>
-          ) : (
-            payments.map((payment) => {
-              const config = statusConfig[payment.status];
-              const Icon = config.icon;
-
-              return (
-                <div key={payment.id} className={`p-3 rounded-lg border ${config.color}`}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex-1">
-                      <div className="font-medium text-sm">{payment.period}</div>
-                      <div className="text-xs text-muted-foreground mt-1">
-                        {payment.player_name}
+      {loading ? (
+        <p className="py-4 text-center text-sm text-muted-foreground">Cargando...</p>
+      ) : (
+        groups.map((group) => {
+          const first = group[0];
+          const plazos = group.filter((p) => (p.installment_no ?? 0) >= 1);
+          const p1 = plazos.find((p) => p.installment_no === 1);
+          const canSingle =
+            !!first.player_id &&
+            !!first.season &&
+            plazos.length === 3 &&
+            plazos.every((p) => p.status === "pending" && !p.receipt_url) &&
+            !!p1?.due_date &&
+            today <= p1.due_date;
+          const singleAmount = first.fee_type
+            ? schedules[first.fee_type as FeeType]?.single
+            : undefined;
+          return (
+            <Card key={`${first.player_id}-${first.season}`}>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">
+                  {first.player_name}{" "}
+                  <span className="text-sm font-normal text-muted-foreground">
+                    {first.season ? `· Temporada ${first.season}` : ""}
+                  </span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {group.map((payment) => {
+                  const config = statusConfig[payment.status];
+                  const Icon = config.icon;
+                  const canUpload = payment.status !== "paid";
+                  const inputId = `receipt-${payment.id}`;
+                  const signed = payment.receipt_url
+                    ? signedReceipts.get(payment.receipt_url)
+                    : undefined;
+                  return (
+                    <div key={payment.id} className={`rounded-lg border p-3 ${config.color}`}>
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <div className="text-sm font-medium text-foreground">
+                            {payment.period}
+                          </div>
+                          {payment.due_date && (
+                            <div className="text-xs text-muted-foreground">
+                              Fecha límite: {fmtDate(payment.due_date)}
+                            </div>
+                          )}
+                        </div>
+                        <div className="text-right">
+                          <div className="text-sm font-bold text-foreground">
+                            {euros(payment.amount)}
+                          </div>
+                          <Badge variant="outline" className="mt-1 text-xs">
+                            <Icon className="mr-1 h-3 w-3" />
+                            {pendingLabel(payment)}
+                          </Badge>
+                        </div>
+                      </div>
+                      {payment.status === "rejected" && (
+                        <p className="mt-1 text-xs">
+                          El club no ha podido validar el justificante. Revisa el importe y vuelve
+                          a subirlo, o contacta con la administración.
+                        </p>
+                      )}
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {canUpload && (
+                          <label
+                            htmlFor={inputId}
+                            className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded border border-dashed border-border px-3 py-2 text-xs text-foreground transition hover:border-primary"
+                          >
+                            <Upload className="h-4 w-4" />
+                            {uploadingId === payment.id
+                              ? "Subiendo…"
+                              : payment.receipt_url
+                                ? "Volver a subir justificante"
+                                : "Subir justificante"}
+                            <input
+                              id={inputId}
+                              type="file"
+                              className="sr-only"
+                              accept="image/*,application/pdf"
+                              disabled={uploadingId !== null}
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) handleUploadReceipt(payment.id, file);
+                                e.target.value = "";
+                              }}
+                            />
+                          </label>
+                        )}
+                        {signed && (
+                          <a
+                            href={signed}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center justify-center gap-2 rounded bg-background px-3 py-2 text-xs text-foreground transition hover:bg-muted"
+                          >
+                            <Eye className="h-4 w-4" /> Ver justificante
+                          </a>
+                        )}
                       </div>
                     </div>
-                    <div className="text-right">
-                      <div className="font-bold text-sm">{payment.amount}€</div>
-                      <Badge variant="outline" className="mt-1 text-xs">
-                        <Icon className="h-3 w-3 mr-1" />
-                        {config.label}
-                      </Badge>
-                    </div>
-                  </div>
-
-                  {/* Upload Receipt Button */}
-                  {payment.status === "pending" && !payment.receipt_url && (
-                    <div className="mt-2">
-                      <label className="flex items-center justify-center gap-2 px-3 py-2 rounded border border-dashed border-border hover:border-primary cursor-pointer transition">
-                        <Upload className="h-4 w-4" />
-                        <span className="text-xs">Subir comprobante</span>
-                        <input
-                          type="file"
-                          hidden
-                          accept="image/*,.pdf"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            if (file) handleUploadReceipt(payment.id, file);
-                          }}
-                          disabled={uploadingId === payment.id}
-                        />
-                      </label>
-                    </div>
-                  )}
-
-                  {/* View Receipt */}
-                  {payment.receipt_url && signedReceipts.get(payment.receipt_url) && (
-                    <div className="mt-2">
-                      <a
-                        href={signedReceipts.get(payment.receipt_url)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center justify-center gap-2 px-3 py-2 rounded bg-background hover:bg-muted transition text-xs"
-                      >
-                        <Eye className="h-4 w-4" />
-                        Ver comprobante
-                      </a>
-                    </div>
-                  )}
-                </div>
-              );
-            })
-          )}
-        </CardContent>
-      </Card>
+                  );
+                })}
+                {canSingle && singleAmount != null && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    onClick={() => chooseSingle(first.player_id!, first.season!, singleAmount)}
+                  >
+                    Cambiar a pago único ({euros(singleAmount)})
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+          );
+        })
+      )}
     </div>
   );
 }

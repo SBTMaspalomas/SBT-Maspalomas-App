@@ -105,11 +105,10 @@ export function useFeeSchedules() {
 
   const reload = useCallback(async () => {
     setLoading(true);
-    // La tabla puede no estar en los tipos generados; se accede con cast (patrón del repo).
-    const { data, error } = await supabase.from("fee_schedules" as never).select("*");
+    const { data, error } = await supabase.from("fee_schedules").select("*");
     if (!error && Array.isArray(data)) {
       const merged: Record<FeeType, FeeSchedule> = { ...DEFAULT_FEE_SCHEDULES };
-      for (const row of data as unknown as FeeRow[]) {
+      for (const row of data as FeeRow[]) {
         const t = row.fee_type as FeeType;
         if (t in merged) merged[t] = rowToSchedule(row);
       }
@@ -282,8 +281,8 @@ export function FeeSchedulesEditor() {
     });
 
     const { error } = await supabase
-      .from("fee_schedules" as never)
-      .upsert(payload as never, { onConflict: "fee_type" });
+      .from("fee_schedules")
+      .upsert(payload, { onConflict: "fee_type" });
 
     setSaving(false);
     if (error) {

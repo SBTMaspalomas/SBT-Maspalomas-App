@@ -12,6 +12,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { userMessage } from "@/lib/errors";
 import { Calendar, MapPin, CheckCircle, AlertCircle, Clock } from "lucide-react";
 
 interface Convocatoria {
@@ -22,10 +23,23 @@ interface Convocatoria {
   time: string;
   location: string;
   notes: string | null;
-  team_name?: string;
+  match_id: string | null;
 }
 
-const keyOf = (value: string | null | undefined) => value?.trim().toLowerCase() ?? "";
+interface LinkedMatch {
+  id: string;
+  opponent: string;
+  is_home: boolean;
+  venue: string | null;
+  match_time: string | null;
+}
+
+const PROBLEM_LABELS: Record<string, string> = {
+  late: "Llegaré tarde",
+  absence: "No puedo asistir",
+  injury: "Lesión",
+  other: "Otro",
+};
 
 interface PlayerResponse {
   id: string;
@@ -48,6 +62,7 @@ export function ConvocatoriesPlayer({ playerId: playerIdProp }: { playerId?: str
   const [selectedConvId, setSelectedConvId] = useState<string | null>(null);
   const [problemType, setProblemType] = useState<string>("");
   const [problemNotes, setProblemNotes] = useState<string>("");
+  const [matchesById, setMatchesById] = useState<Map<string, LinkedMatch>>(new Map());
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -66,14 +81,12 @@ export function ConvocatoriesPlayer({ playerId: playerIdProp }: { playerId?: str
       { data: convData, error: convErr },
       { data: playerRow },
       { data: playerTeamsData },
-      { data: teamsData },
       { data: extraData },
       { data: respRows },
     ] = await Promise.all([
       supabase.from("convocatorias").select("*").order("date", { ascending: false }),
       supabase.from("players").select("team_id").eq("id", playerId).maybeSingle(),
       supabase.from("player_teams").select("team_id").eq("player_id", playerId),
-      supabase.from("teams").select("id, name, category"),
       supabase
         .from("convocatoria_extra_players")
         .select("convocatoria_id")
@@ -82,25 +95,26 @@ export function ConvocatoriesPlayer({ playerId: playerIdProp }: { playerId?: str
     ]);
     if (convErr) console.error("ConvocatoriesPlayer: error cargando convocatorias", convErr);
 
-    const myTeamUuids = new Set<string>((playerTeamsData ?? []).map((r) => r.team_id));
-    const myLegacyKey = keyOf(playerRow?.team_id ?? null);
-    const teams = (teamsData ?? []) as { id: string; name: string; category: string }[];
+    // Convocatorias de sus equipos (principal + adicionales) o en las que le han doblado.
+    const myTeams = new Set<string>((playerTeamsData ?? []).map((r) => r.team_id));
+    if (playerRow?.team_id) myTeams.add(playerRow.team_id);
     const extraConvIds = new Set<string>((extraData ?? []).map((r) => r.convocatoria_id));
-
-    const belongs = (conv: Convocatoria): boolean => {
-      if (extraConvIds.has(conv.id)) return true;
-      if (conv.team_id && myTeamUuids.has(conv.team_id)) return true;
-      const convTeam = teams.find((t) => t.id === conv.team_id);
-      const convKeys = new Set([
-        keyOf(conv.team_id),
-        keyOf(convTeam?.name),
-        keyOf(convTeam?.category),
-      ]);
-      return myLegacyKey !== "" && convKeys.has(myLegacyKey);
-    };
-
-    const visible = ((convData || []) as Convocatoria[]).filter(belongs);
+    const visible = ((convData || []) as Convocatoria[]).filter(
+      (c) => extraConvIds.has(c.id) || (!!c.team_id && myTeams.has(c.team_id)),
+    );
     setConvocatorias(visible);
+
+    // Datos del partido vinculado (rival, casa/fuera, pabellón).
+    const matchIds = visible.map((c) => c.match_id).filter((x): x is string => !!x);
+    if (matchIds.length) {
+      const { data: m } = await supabase
+        .from("matches")
+        .select("id, opponent, is_home, venue, match_time")
+        .in("id", matchIds);
+      setMatchesById(new Map((m ?? []).map((x) => [x.id, x as LinkedMatch])));
+    } else {
+      setMatchesById(new Map());
+    }
 
     const respMap = new Map<string, PlayerResponse>();
     (respRows ?? []).forEach((r) => {
@@ -119,16 +133,24 @@ export function ConvocatoriesPlayer({ playerId: playerIdProp }: { playerId?: str
       toast.error("No se pudo identificar al jugador");
       return;
     }
-    const { error } = await supabase.from("convocatoria_responses").insert({
-      convocatoria_id: convId,
-      player_id: playerId,
-      status,
-      problem_type: status === "problem" ? problemType : null,
-      notes: problemNotes || null,
-    });
+    if (status === "problem" && !problemType) {
+      toast.error("Indica el tipo de problema");
+      return;
+    }
+    // upsert: la primera vez crea la respuesta y después permite cambiarla.
+    const { error } = await supabase.from("convocatoria_responses").upsert(
+      {
+        convocatoria_id: convId,
+        player_id: playerId,
+        status,
+        problem_type: status === "problem" ? problemType : null,
+        notes: status === "problem" ? problemNotes || null : null,
+      },
+      { onConflict: "convocatoria_id,player_id" },
+    );
 
     if (error) {
-      toast.error("Error al responder");
+      toast.error(userMessage(error, "No se pudo guardar la respuesta"));
       return;
     }
 
@@ -182,7 +204,8 @@ export function ConvocatoriesPlayer({ playerId: playerIdProp }: { playerId?: str
         ) : (
           convocatorias.map((conv) => {
             const response = responses.get(conv.id);
-            const date = new Date(conv.date);
+            const date = new Date(`${conv.date}T00:00:00`);
+            const linked = conv.match_id ? matchesById.get(conv.match_id) : undefined;
             const dateStr = date.toLocaleDateString("es-ES", {
               weekday: "short",
               month: "short",
@@ -219,6 +242,12 @@ export function ConvocatoriesPlayer({ playerId: playerIdProp }: { playerId?: str
                         <MapPin className="h-4 w-4" />
                         {conv.location}
                       </div>
+                      {linked && (
+                        <div className="text-sm font-semibold text-foreground">
+                          vs {linked.opponent} · {linked.is_home ? "en casa" : "fuera"}
+                          {linked.venue ? ` · ${linked.venue}` : ""}
+                        </div>
+                      )}
                       {conv.notes && (
                         <p className="text-xs text-muted-foreground italic">{conv.notes}</p>
                       )}
@@ -226,17 +255,22 @@ export function ConvocatoriesPlayer({ playerId: playerIdProp }: { playerId?: str
 
                     {response?.problem_type && (
                       <div className="mt-2 rounded bg-yellow-50 p-2 text-xs">
-                        <p className="font-medium text-yellow-900">{response.problem_type}</p>
+                        <p className="font-medium text-yellow-900">
+                          {PROBLEM_LABELS[response.problem_type] ?? response.problem_type}
+                        </p>
                         {response.notes && <p className="text-yellow-800">{response.notes}</p>}
                       </div>
                     )}
                   </div>
 
-                  {!response ? (
-                    <Dialog>
+                  {
+                    <Dialog
+                      open={selectedConvId === conv.id}
+                      onOpenChange={(o) => setSelectedConvId(o ? conv.id : null)}
+                    >
                       <DialogTrigger asChild>
                         <Button variant="outline" size="sm">
-                          Responder
+                          {response ? "Cambiar respuesta" : "Responder"}
                         </Button>
                       </DialogTrigger>
                       <DialogContent>
@@ -314,11 +348,7 @@ export function ConvocatoriesPlayer({ playerId: playerIdProp }: { playerId?: str
                         </div>
                       </DialogContent>
                     </Dialog>
-                  ) : (
-                    <Badge variant="outline" className="text-xs">
-                      {getStatusLabel(response.status)}
-                    </Badge>
-                  )}
+                  }
                 </div>
               </Card>
             );

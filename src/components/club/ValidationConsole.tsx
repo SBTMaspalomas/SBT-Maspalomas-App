@@ -2,6 +2,14 @@ import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSignedPlayerDocs } from "@/lib/storage";
 import type { TablesUpdate } from "@/integrations/supabase/types";
+import {
+  computeOverallStatus,
+  requiredDocs,
+  DOC_LABELS,
+  DOC_URL_FIELD,
+  type DocField,
+  type DocStatus,
+} from "@/lib/docStatus";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -50,14 +58,6 @@ interface Registration {
   federativa_status: string | null;
 }
 
-type DocField =
-  | "photo_status"
-  | "dni_front_status"
-  | "dni_back_status"
-  | "signature_status"
-  | "federativa_status";
-type DocStatus = "pending" | "approved" | "rejected";
-
 const statusUI = {
   pending: {
     label: "Pendiente",
@@ -81,24 +81,8 @@ const defaultStatus = {
   icon: Clock,
 };
 
-const DOC_LABELS: Record<DocField, string> = {
-  photo_status: "Foto",
-  dni_front_status: "DNI Anverso",
-  dni_back_status: "DNI Reverso",
-  signature_status: "Firma",
-  federativa_status: "Ficha Federativa",
-};
-
-const DOC_URL_MAP: Record<DocField, keyof Registration> = {
-  photo_status: "photo_url",
-  dni_front_status: "dni_front_url",
-  dni_back_status: "dni_back_url",
-  signature_status: "signature_url",
-  federativa_status: "federativa_pdf_url",
-};
-
-// Documentos que se muestran y validan por registro. La ficha federativa se
-// muestra siempre, pero sólo bloquea el estado global cuando ya se ha subido.
+// Todos los documentos que se pueden revisar en un registro (los exigibles
+// dependen del tipo: ver requiredDocs en lib/docStatus).
 const DOC_FIELDS: DocField[] = [
   "photo_status",
   "dni_front_status",
@@ -106,21 +90,6 @@ const DOC_FIELDS: DocField[] = [
   "signature_status",
   "federativa_status",
 ];
-
-function computeOverallStatus(reg: Registration): DocStatus {
-  const fields: DocField[] = [
-    "photo_status",
-    "dni_front_status",
-    "dni_back_status",
-    "signature_status",
-  ];
-  const statuses = fields.map((f) => reg[f] || "pending");
-  // La ficha federativa sólo cuenta para el semáforo global si ya hay PDF subido.
-  if (reg.federativa_pdf_url) statuses.push((reg.federativa_status as DocStatus) || "pending");
-  if (statuses.some((s) => s === "rejected")) return "rejected";
-  if (statuses.every((s) => s === "approved")) return "approved";
-  return "pending";
-}
 
 export function ValidationConsole() {
   const [registrations, setRegistrations] = useState<Registration[]>([]);
@@ -133,7 +102,7 @@ export function ValidationConsole() {
   const selected = registrations.find((r) => r.id === openId);
   // Bucket privado: firma los documentos del registro abierto para previsualizar/descargar.
   const signedDocs = useSignedPlayerDocs(
-    selected ? DOC_FIELDS.map((f) => selected[DOC_URL_MAP[f]] as string | null) : [],
+    selected ? DOC_FIELDS.map((f) => selected[DOC_URL_FIELD[f]] as string | null) : [],
   );
 
   const load = useCallback(async () => {
@@ -197,16 +166,13 @@ export function ValidationConsole() {
   const approveAll = async (id: string) => {
     setSavingField(`${id}-all`);
     const reg = registrations.find((r) => r.id === id);
-    const updateData: TablesUpdate<"registrations"> = {
-      photo_status: "approved",
-      dni_front_status: "approved",
-      dni_back_status: "approved",
-      signature_status: "approved",
-      doc_status: "approved",
-      reject_reason: null,
-    };
-    // Sólo se aprueba la ficha federativa si ya se ha subido el PDF.
-    if (reg?.federativa_pdf_url) updateData.federativa_status = "approved";
+    if (!reg) return;
+    // Solo se aprueban los documentos exigibles que ya se han aportado.
+    const updateData: TablesUpdate<"registrations"> = { reject_reason: null };
+    for (const f of requiredDocs(reg)) {
+      if (reg[DOC_URL_FIELD[f]]) updateData[f] = "approved";
+    }
+    updateData.doc_status = computeOverallStatus({ ...reg, ...updateData });
     const { error } = await supabase.from("registrations").update(updateData).eq("id", id);
     if (error) {
       toast.error("Error");
@@ -386,8 +352,11 @@ export function ValidationConsole() {
               <div className="space-y-3">
                 <h3 className="font-medium text-sm">Documentos (aprobación individual)</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {DOC_FIELDS.map((field) => {
-                    const url = selected[DOC_URL_MAP[field]] as string | null;
+                  {(selected.type === "minor"
+                    ? (["federativa_status"] as DocField[])
+                    : DOC_FIELDS
+                  ).map((field) => {
+                    const url = selected[DOC_URL_FIELD[field]] as string | null;
                     const signedUrl = url ? signedDocs.get(url) : undefined;
                     const status = (selected[field] || "pending") as DocStatus;
                     const S = statusUI[status] || defaultStatus;

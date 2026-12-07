@@ -700,7 +700,7 @@ function PhotoZipImport({ onDone }: { onDone: () => void }) {
                 .from("player-docs")
                 .upload(path, blob, { upsert: true, contentType: mime });
               if (upErr) throw upErr;
-              const url = supabase.storage.from("player-docs").getPublicUrl(up.path).data.publicUrl;
+              const url = up.path;
               const { error: updErr } = await supabase
                 .from("players")
                 .update({ photo_url: url })

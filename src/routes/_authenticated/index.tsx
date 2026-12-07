@@ -1,10 +1,10 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
-import { clubStore, useClub, currentUser } from "@/lib/clubStore";
 import { useAuth } from "@/lib/auth-context";
-import { useClubData } from "@/hooks/use-club-data";
+import { ROLE_LABELS, ROLES_REQUIRING_REGISTRATION, type Role } from "@/lib/roles";
+import { todayLocalISO } from "@/lib/dates";
 import { RegistrationFlow } from "@/components/club/RegistrationFlow";
 import { supabase } from "@/integrations/supabase/client";
 import { ValidationConsole } from "@/components/club/ValidationConsole";
@@ -19,18 +19,17 @@ import { FamilySelector } from "@/components/club/FamilySelector";
 import { TeamsManager } from "@/components/club/TeamsManager";
 import { ConvocatoriesManager } from "@/components/club/ConvocatoriesManager";
 import { ConvocatoriesPlayer } from "@/components/club/ConvocatoriesPlayer";
-import { FederativaDoc } from "@/components/club/FederativaDoc";
+import { MyDocuments } from "@/components/club/MyDocuments";
 import { PlayerDocuments } from "@/components/club/PlayerDocuments";
 import { DorsalManager } from "@/components/club/DorsalManager";
 import { EquipmentSizes } from "@/components/club/EquipmentSizes";
 import { MatchesManager } from "@/components/club/MatchesManager";
-import { LogoSettings } from "@/components/club/LogoSettings";
-import { useMatches } from "@/hooks/use-matches";
+import { ClubSettings } from "@/components/club/ClubSettings";
+import { RegistrationRequests } from "@/components/club/RegistrationRequests";
+import { ChangePinCard } from "@/components/club/ChangePinCard";
 import { useLogoUrl } from "@/hooks/use-branding";
-import type { Role } from "@/lib/clubStore";
 import {
   LayoutDashboard,
-  FileSignature,
   ShieldCheck,
   Wallet,
   ClipboardCheck,
@@ -40,10 +39,6 @@ import {
   Menu,
   X,
   LogOut,
-  Users,
-  Trophy,
-  ArrowLeftRight,
-  Users2,
   Zap,
   FileText,
   Shirt,
@@ -52,6 +47,9 @@ import {
   IdCard,
   KeyRound,
   Settings,
+  Users2,
+  Inbox,
+  ArrowLeftRight,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/")({
@@ -61,7 +59,7 @@ export const Route = createFileRoute("/_authenticated/")({
       {
         name: "description",
         content:
-          "Plataforma móvil de gestión integral para club de baloncesto: registros federativos, cuotas, asistencia, chats y cartelera.",
+          "Aplicación del club SBT Maspalomas: registro y documentación, cuotas, convocatorias, asistencia, chats y cartelera.",
       },
     ],
   }),
@@ -70,19 +68,17 @@ export const Route = createFileRoute("/_authenticated/")({
 
 type View =
   | "inicio"
-  | "registro"
+  | "documentacion"
   | "validacion"
+  | "solicitudes"
   | "pagos"
   | "asistencia"
   | "chats"
   | "cartelera"
-  | "roles"
-  | "mizona"
   | "miembros"
   | "equipos"
   | "convocatorias"
   | "mis-convocatorias"
-  | "federativa"
   | "fichas"
   | "dorsales"
   | "tallas"
@@ -90,97 +86,118 @@ type View =
   | "cuentas"
   | "ajustes";
 
-const NAV: { id: View; label: string; icon: typeof LayoutDashboard; roles: Role[] }[] = [
+/** "child" = perfil de un hijo dentro de una cuenta familiar (no es un rol de la BD). */
+type MenuRole = Role | "child";
+
+const NAV: { id: View; label: string; icon: typeof LayoutDashboard; roles: MenuRole[] }[] = [
   {
     id: "inicio",
     label: "Inicio",
     icon: LayoutDashboard,
-    roles: ["admin", "coach", "parent", "player", "family", "senior", "staff"],
+    roles: ["admin", "coach", "family", "senior", "staff", "child"],
   },
-  // "Mi zona" pendiente de desarrollo — oculto hasta nueva orden.
-  { id: "mizona", label: "Mi zona", icon: Trophy, roles: [] },
   {
     id: "cartelera",
     label: "Cartelera",
     icon: Newspaper,
-    roles: ["admin", "coach", "parent", "family", "senior", "staff"],
+    roles: ["admin", "coach", "family", "senior", "staff", "child"],
   },
   {
     id: "partidos",
     label: "Partidos",
     icon: CalendarDays,
-    roles: ["admin", "coach", "parent", "family", "senior", "staff"],
+    roles: ["admin", "coach", "family", "senior", "staff", "child"],
   },
   {
-    id: "registro",
-    label: "Registro de Usuario",
-    icon: FileSignature,
-    roles: ["admin", "parent", "family"],
+    id: "documentacion",
+    label: "Mi documentación",
+    icon: FileText,
+    roles: ["family", "senior", "staff"],
   },
-  { id: "federativa", label: "Ficha federativa", icon: FileText, roles: ["family", "senior"] },
   { id: "miembros", label: "Miembros", icon: Users2, roles: ["admin"] },
+  { id: "solicitudes", label: "Solicitudes", icon: Inbox, roles: ["admin"] },
   { id: "cuentas", label: "Cuentas de familias", icon: KeyRound, roles: ["admin"] },
   { id: "fichas", label: "Fichas jugadores", icon: IdCard, roles: ["admin"] },
   { id: "equipos", label: "Equipos", icon: Zap, roles: ["admin"] },
   { id: "convocatorias", label: "Convocatorias", icon: ClipboardCheck, roles: ["admin", "coach"] },
   {
     id: "mis-convocatorias",
-    label: "Mis Convocatorias",
+    label: "Mis convocatorias",
     icon: ClipboardCheck,
-    roles: ["player", "senior"],
+    roles: ["senior", "child"],
   },
   { id: "dorsales", label: "Dorsales", icon: Hash, roles: ["admin", "coach"] },
   { id: "tallas", label: "Talla equipación", icon: Shirt, roles: ["family", "senior"] },
   { id: "validacion", label: "Validación docs.", icon: ShieldCheck, roles: ["admin"] },
+  { id: "pagos", label: "Cuotas y pagos", icon: Wallet, roles: ["admin", "family", "senior"] },
   {
-    id: "pagos",
-    label: "Cuotas y pagos",
-    icon: Wallet,
-    roles: ["admin", "parent", "family", "senior"],
+    id: "asistencia",
+    label: "Control de asistencia",
+    icon: ClipboardCheck,
+    roles: ["admin", "coach"],
   },
-  { id: "asistencia", label: "Control de asistencia", icon: ClipboardCheck, roles: ["coach"] },
   {
     id: "chats",
     label: "Chats",
     icon: MessagesSquare,
-    roles: ["admin", "coach", "parent", "player", "family", "senior", "staff"],
+    roles: ["admin", "coach", "family", "senior", "staff", "child"],
   },
   { id: "ajustes", label: "Configuración", icon: Settings, roles: ["admin"] },
 ];
 
+function FullScreenMessage({ text }: { text: string }) {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background text-foreground">
+      <div className="space-y-3 text-center">
+        <RefreshCw className="mx-auto h-8 w-8 animate-spin text-primary" />
+        <p className="text-sm text-muted-foreground">{text}</p>
+      </div>
+    </div>
+  );
+}
+
+/** Estado del registro obligatorio: null = comprobando, "error" = no se pudo comprobar. */
+type RegistrationState = boolean | null | "error";
+
 function ClubApp() {
   const auth = useAuth();
-  useClubData();
   const navigate = useNavigate();
-  const user = useClub(currentUser);
   const { logoUrl } = useLogoUrl();
   const [view, setView] = useState<View>("inicio");
   const [pendingPrivateFamilyId, setPendingPrivateFamilyId] = useState<string | null>(null);
   const [navOpen, setNavOpen] = useState(false);
-  const [registrationComplete, setRegistrationComplete] = useState<boolean | null>(null);
+  const [registration, setRegistration] = useState<RegistrationState>(null);
 
-  // Verificar si el usuario ya completó el registro federativo
-  useEffect(() => {
-    if (!auth.user || auth.role === "admin" || auth.role === "coach") {
-      setRegistrationComplete(true); // Admins y coaches no necesitan registro federativo
+  const needsRegistration = !!auth.role && ROLES_REQUIRING_REGISTRATION.includes(auth.role);
+  const userId = auth.user?.id ?? null;
+
+  // ¿Ha completado ya el registro obligatorio? (admin y entrenador no lo necesitan)
+  const checkRegistration = useCallback(async () => {
+    if (!userId || !needsRegistration) {
+      setRegistration(true);
       return;
     }
-    const checkRegistration = async () => {
-      const { data, error } = await supabase
-        .from("registrations")
-        .select("id")
-        .eq("user_id", auth.user!.id)
-        .eq("type", "adult")
-        .limit(1);
-      if (error) {
-        setRegistrationComplete(true);
-        return;
-      } // En caso de error, no bloquear
-      setRegistrationComplete(data && data.length > 0);
-    };
-    checkRegistration();
-  }, [auth.user, auth.role]);
+    setRegistration(null);
+    const { data, error } = await supabase
+      .from("registrations")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("type", "adult")
+      .limit(1);
+    if (error) {
+      // No damos el registro por hecho: se ofrece reintentar.
+      console.error("checkRegistration", error);
+      setRegistration("error");
+      return;
+    }
+    setRegistration((data ?? []).length > 0);
+  }, [userId, needsRegistration]);
 
+  useEffect(() => {
+    checkRegistration();
+  }, [checkRegistration]);
+
+  // Abrir el chat privado con una familia (lanzado desde «Miembros»).
   useEffect(() => {
     const onOpen = (e: Event) => {
       const detail = (e as CustomEvent<{ familyId?: string }>).detail;
@@ -191,81 +208,78 @@ function ClubApp() {
     return () => window.removeEventListener("open-private-chat", onOpen as EventListener);
   }, []);
 
-  // Si no hay rol tras cargar (ej: tras signOut desde panel adulto), redirigir a auth.
-  // Debe hacerse en un efecto, no durante el render.
+  // Si no hay rol tras cargar (p. ej. tras cerrar sesión), volver a /auth.
   useEffect(() => {
-    if (!auth.loading && !auth.role) {
-      navigate({ to: "/auth" });
-    }
+    if (!auth.loading && !auth.role) navigate({ to: "/auth" });
   }, [auth.loading, auth.role, navigate]);
 
-  // Cuentas provisionadas por el club: forzar el cambio de la contraseña temporal
-  // en el primer acceso, antes de cualquier otra pantalla (incluido el registro).
+  // Cuentas creadas por el club: cambiar la contraseña temporal antes de nada.
   useEffect(() => {
-    if (!auth.loading && auth.mustChangePassword) {
-      navigate({ to: "/set-password" });
-    }
+    if (!auth.loading && auth.mustChangePassword) navigate({ to: "/set-password" });
   }, [auth.loading, auth.mustChangePassword, navigate]);
 
-  // Show loading state while auth is being resolved
-  if (auth.loading) {
-    return (
-      <div className="min-h-screen bg-background text-foreground flex items-center justify-center">
-        <div className="text-center space-y-3">
-          <RefreshCw className="h-8 w-8 animate-spin mx-auto text-primary" />
-          <p className="text-sm text-muted-foreground">Cargando...</p>
-        </div>
-      </div>
-    );
-  }
-
-  // If no role is set yet, show a fallback while the redirect effect runs
-  if (!auth.role) {
-    return null;
-  }
-
-  // Mientras se redirige a /set-password no renderizamos el panel ni el registro.
-  if (auth.mustChangePassword) {
-    return null;
-  }
+  if (auth.loading) return <FullScreenMessage text="Cargando..." />;
+  if (!auth.role || auth.mustChangePassword) return null;
 
   const handleSignOut = async () => {
     await auth.signOut();
     navigate({ to: "/auth" });
   };
 
-  // Family role: show Netflix-style profile selector until a profile is chosen
-  // Si el usuario no ha completado el registro federativo, forzar RegistrationFlow
-  if ((auth.role === "family" || auth.role === "parent") && registrationComplete === false) {
+  if (registration === null) return <FullScreenMessage text="Comprobando tu registro..." />;
+
+  if (registration === "error") {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background p-6 text-foreground">
+        <Toaster theme="dark" position="top-center" />
+        <div className="max-w-sm space-y-4 text-center">
+          <h2 className="text-lg font-bold">No hemos podido comprobar tu registro</h2>
+          <p className="text-sm text-muted-foreground">
+            Revisa tu conexión a internet y vuelve a intentarlo.
+          </p>
+          <div className="flex justify-center gap-2">
+            <Button onClick={checkRegistration}>
+              <RefreshCw className="mr-1 h-4 w-4" /> Reintentar
+            </Button>
+            <Button variant="outline" onClick={handleSignOut}>
+              Cerrar sesión
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Registro obligatorio pendiente: no se muestra nada más hasta completarlo.
+  if (registration === false) {
     return (
       <div className="min-h-screen bg-background text-foreground">
         <Toaster theme="dark" position="top-center" />
         <div className="mx-auto max-w-2xl px-4 py-8">
           <div className="mb-6 rounded-xl border border-primary/30 bg-primary/5 p-4 text-center">
-            <h2 className="text-lg font-bold text-primary">Completa tu registro de usuario</h2>
+            <h2 className="text-lg font-bold text-primary">Completa tu registro</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Para acceder a tu panel de familia, primero debes completar tus datos personales y
-              documentación.
+              Antes de entrar necesitamos tus datos personales, tu documentación y, si eres
+              responsable de menores, los datos de tus hijos.
             </p>
           </div>
-          <RegistrationFlow onComplete={() => setRegistrationComplete(true)} />
+          <RegistrationFlow
+            onComplete={async () => {
+              await auth.reloadAll();
+              setRegistration(true);
+            }}
+          />
+          <div className="mt-6 text-center">
+            <Button variant="ghost" size="sm" onClick={handleSignOut}>
+              <LogOut className="mr-1 h-3.5 w-3.5" /> cerrar sesión
+            </Button>
+          </div>
         </div>
       </div>
     );
   }
 
-  // Si aún estamos verificando el registro, mostrar loading
-  if ((auth.role === "family" || auth.role === "parent") && registrationComplete === null) {
-    return (
-      <div className="min-h-screen bg-background text-foreground flex items-center justify-center">
-        <div className="text-center space-y-3">
-          <RefreshCw className="h-8 w-8 animate-spin mx-auto text-primary" />
-          <p className="text-sm text-muted-foreground">Verificando registro...</p>
-        </div>
-      </div>
-    );
-  }
-
+  // Cuenta familiar con hijos: selector de perfiles hasta elegir uno.
   if (auth.role === "family" && !auth.activeProfile) {
     return (
       <div className="min-h-screen bg-background text-foreground">
@@ -275,33 +289,20 @@ function ClubApp() {
     );
   }
 
-  // Family + child profile → render PlayerView for that child
   const isChildProfile = auth.role === "family" && auth.activeProfile?.kind === "child";
   const childId =
-    isChildProfile && auth.activeProfile?.kind === "child" ? auth.activeProfile.childId : undefined;
+    auth.activeProfile?.kind === "child" && isChildProfile ? auth.activeProfile.childId : undefined;
   const activeChild =
     childId && auth.family ? (auth.family.children.find((c) => c.id === childId) ?? null) : null;
 
-  // Determine effective role for menu filtering (child profile behaves like 'player')
-  const effectiveRole: Role = isChildProfile ? "player" : (auth.role ?? user?.role ?? "family");
-  const items = NAV.filter((n) => n.roles.includes(effectiveRole));
+  const menuRole: MenuRole = isChildProfile ? "child" : auth.role;
+  const items = NAV.filter((n) => n.roles.includes(menuRole));
+  const current = items.some((i) => i.id === view) ? view : "inicio";
 
   const displayName = isChildProfile
     ? (activeChild?.full_name ?? "Jugador/a")
-    : auth.fullName || auth.user?.email || user?.name || "Usuario";
-  const roleLabel = isChildProfile
-    ? "Perfil jugador/a"
-    : auth.role === "admin"
-      ? "Administrador"
-      : auth.role === "coach"
-        ? "Entrenador"
-        : auth.role === "family"
-          ? "Adultos Responsables"
-          : auth.role === "senior"
-            ? "Jugador Senior"
-            : auth.role === "staff"
-              ? "Staff"
-              : "Usuario";
+    : auth.fullName || auth.user?.email || "Usuario";
+  const roleLabel = isChildProfile ? "Perfil jugador/a" : ROLE_LABELS[auth.role];
   const initials = displayName
     .split(" ")
     .map((p) => p[0])
@@ -309,6 +310,14 @@ function ClubApp() {
     .slice(0, 2)
     .join("")
     .toUpperCase();
+
+  const chats = (
+    <Chats
+      initialPrivateFamilyId={pendingPrivateFamilyId}
+      onConsumedPrivateChat={() => setPendingPrivateFamilyId(null)}
+    />
+  );
+  const role = auth.role;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -319,7 +328,7 @@ function ClubApp() {
           <button
             className="shrink-0 lg:hidden"
             onClick={() => setNavOpen((v) => !v)}
-            aria-label="menu"
+            aria-label={navOpen ? "Cerrar menú" : "Abrir menú"}
           >
             {navOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -340,7 +349,7 @@ function ClubApp() {
           </div>
           <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
             <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-border bg-surface px-2 py-1.5 sm:flex-initial">
-              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary/15 text-primary text-xs font-bold">
+              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary/15 text-xs font-bold text-primary">
                 {initials || "U"}
               </div>
               <div className="min-w-0 leading-tight">
@@ -348,7 +357,7 @@ function ClubApp() {
                 <div className="truncate text-[10px] text-primary">{roleLabel}</div>
               </div>
             </div>
-            {auth.role === "family" && (
+            {role === "family" && (auth.family?.children.length ?? 0) > 0 && (
               <Button
                 variant="outline"
                 size="icon"
@@ -357,6 +366,7 @@ function ClubApp() {
                   setView("inicio");
                 }}
                 title="Cambiar de perfil"
+                aria-label="Cambiar de perfil"
               >
                 <ArrowLeftRight className="h-4 w-4" />
               </Button>
@@ -364,15 +374,10 @@ function ClubApp() {
             <Button
               variant="outline"
               size="icon"
-              onClick={() => {
-                clubStore.reset();
-                setView("inicio");
-              }}
-              title="Reiniciar datos demo"
+              onClick={handleSignOut}
+              title="Cerrar sesión"
+              aria-label="Cerrar sesión"
             >
-              <RefreshCw className="h-4 w-4" />
-            </Button>
-            <Button variant="outline" size="icon" onClick={handleSignOut} title="Cerrar sesión">
               <LogOut className="h-4 w-4" />
             </Button>
           </div>
@@ -380,12 +385,11 @@ function ClubApp() {
       </header>
 
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-4 py-4 lg:grid-cols-[220px_1fr]">
-        {/* Sidebar */}
         <aside className={`${navOpen ? "block" : "hidden"} lg:block`}>
           <nav className="space-y-1 rounded-xl border border-border bg-surface p-2">
             {items.map((n) => {
               const I = n.icon;
-              const active = view === n.id;
+              const active = current === n.id;
               return (
                 <button
                   key={n.id}
@@ -393,7 +397,8 @@ function ClubApp() {
                     setView(n.id);
                     setNavOpen(false);
                   }}
-                  className={`flex w-full items-center justify-start gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors ${active ? "bg-primary text-primary-foreground font-semibold" : "hover:bg-surface-elevated"}`}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex w-full items-center justify-start gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors ${active ? "bg-primary font-semibold text-primary-foreground" : "hover:bg-surface-elevated"}`}
                 >
                   <I className="h-4 w-4" />
                   {n.label}
@@ -415,64 +420,44 @@ function ClubApp() {
           </div>
         </aside>
 
-        {/* Main */}
         <main className="space-y-4">
           {isChildProfile ? (
             <>
-              {(view === "inicio" || view === "mizona") && <PlayerView childId={childId} />}
-              {view === "mis-convocatorias" && <ConvocatoriesPlayer playerId={childId} />}
-              {view === "chats" && (
-                <Chats
-                  initialPrivateFamilyId={pendingPrivateFamilyId}
-                  onConsumedPrivateChat={() => setPendingPrivateFamilyId(null)}
-                />
-              )}
-              {view === "cartelera" && <NewsBoard />}
+              {current === "inicio" && <PlayerView childId={childId} />}
+              {current === "mis-convocatorias" && <ConvocatoriesPlayer playerId={childId} />}
+              {current === "cartelera" && <NewsBoard />}
+              {current === "partidos" && <MatchesManager />}
+              {current === "chats" && chats}
             </>
           ) : (
             <>
-              {view === "inicio" && <Home setView={setView} effectiveRole={effectiveRole} />}
-              {view === "mizona" && <PlayerView />}
-              {view === "cartelera" && <NewsBoard />}
-              {view === "partidos" && <MatchesManager />}
-              {view === "registro" && <RegistrationFlow />}
-              {view === "miembros" && auth.role === "admin" && <RoleManager />}
-              {view === "cuentas" && auth.role === "admin" && <FamilyProvisioning />}
-              {view === "fichas" && auth.role === "admin" && <PlayerDocuments />}
-              {view === "equipos" && auth.role === "admin" && <TeamsManager />}
-              {view === "convocatorias" && (auth.role === "admin" || auth.role === "coach") && (
-                <ConvocatoriesManager />
-              )}
-              {view === "mis-convocatorias" && auth.role === "player" && <ConvocatoriesPlayer />}
-              {view === "mis-convocatorias" && auth.role === "senior" && (
+              {current === "inicio" && <Home setView={setView} />}
+              {current === "cartelera" && <NewsBoard />}
+              {current === "partidos" && <MatchesManager />}
+              {current === "documentacion" && <MyDocuments />}
+              {current === "miembros" && role === "admin" && <RoleManager />}
+              {current === "solicitudes" && role === "admin" && <RegistrationRequests />}
+              {current === "cuentas" && role === "admin" && <FamilyProvisioning />}
+              {current === "fichas" && role === "admin" && <PlayerDocuments />}
+              {current === "equipos" && role === "admin" && <TeamsManager />}
+              {current === "convocatorias" && <ConvocatoriesManager />}
+              {current === "mis-convocatorias" && role === "senior" && (
                 <ConvocatoriesPlayer playerId={auth.selfPlayerId ?? undefined} />
               )}
-              {view === "federativa" && (auth.role === "family" || auth.role === "senior") && (
-                <FederativaDoc />
-              )}
-              {view === "dorsales" && (auth.role === "admin" || auth.role === "coach") && (
-                <DorsalManager />
-              )}
-              {view === "tallas" && auth.role === "family" && <EquipmentSizes />}
-              {view === "tallas" && auth.role === "senior" && (
+              {current === "dorsales" && <DorsalManager />}
+              {current === "tallas" && role === "family" && <EquipmentSizes />}
+              {current === "tallas" && role === "senior" && (
                 <EquipmentSizes playerId={auth.selfPlayerId ?? undefined} />
               )}
-              {view === "validacion" && auth.role === "admin" && <ValidationConsole />}
-              {view === "pagos" && auth.role === "admin" && <PaymentsAdmin />}
-              {view === "pagos" && (auth.role === "parent" || auth.role === "family") && (
-                <PaymentsParent />
-              )}
-              {view === "pagos" && auth.role === "senior" && (
+              {current === "validacion" && role === "admin" && <ValidationConsole />}
+              {current === "pagos" && role === "admin" && <PaymentsAdmin />}
+              {current === "pagos" && role === "family" && <PaymentsParent />}
+              {current === "pagos" && role === "senior" && (
                 <PaymentsParent playerId={auth.selfPlayerId ?? undefined} />
               )}
-              {view === "asistencia" && auth.role === "coach" && <Attendance />}
-              {view === "chats" && (
-                <Chats
-                  initialPrivateFamilyId={pendingPrivateFamilyId}
-                  onConsumedPrivateChat={() => setPendingPrivateFamilyId(null)}
-                />
-              )}
-              {view === "ajustes" && auth.role === "admin" && <LogoSettings />}
+              {current === "asistencia" && <Attendance />}
+              {current === "chats" && chats}
+              {current === "ajustes" && role === "admin" && <ClubSettings />}
             </>
           )}
         </main>
@@ -481,27 +466,98 @@ function ClubApp() {
   );
 }
 
-function Home({ setView, effectiveRole }: { setView: (v: View) => void; effectiveRole: Role }) {
-  const auth = useAuth();
-  const user = useClub(currentUser);
-  const players = useClub((s) => s.players);
-  const { matches } = useMatches();
-  const displayName = auth.fullName || auth.user?.email || user?.name || "Usuario";
-  const role = effectiveRole;
-  const stats = {
-    pending: players.filter((p) => p.docStatus === "pending").length,
-    approved: players.filter((p) => p.docStatus === "approved").length,
-    rejected: players.filter((p) => p.docStatus === "rejected").length,
-    paymentsDue: players.reduce((n, p) => n + p.payments.filter((x) => !x.paid).length, 0),
-  };
+interface AdminStats {
+  players: number;
+  pendingDocs: number;
+  approvedDocs: number;
+  rejectedDocs: number;
+  pendingPayments: number;
+}
 
-  // Para el panel de adultos responsables: mostrar bienvenida con identificador
-  const isAdultFamilyProfile = auth.role === "family" && auth.activeProfile?.kind === "adult";
+/** Número de filas de una consulta HEAD con `count: "exact"` (no descarga datos). */
+async function countOf(
+  q: PromiseLike<{ count: number | null; error: unknown }>,
+  what: string,
+): Promise<number> {
+  const { count, error } = await q;
+  if (error) console.error(`count(${what})`, error);
+  return count ?? 0;
+}
+
+function useAdminStats(enabled: boolean): AdminStats | null {
+  const [stats, setStats] = useState<AdminStats | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    const head = { count: "exact" as const, head: true };
+    const regs = (status: string) =>
+      countOf(
+        supabase.from("registrations").select("id", head).eq("doc_status", status),
+        `registrations.${status}`,
+      );
+    Promise.all([
+      countOf(supabase.from("players").select("id", head), "players"),
+      regs("pending"),
+      regs("approved"),
+      regs("rejected"),
+      countOf(supabase.from("payments").select("id", head).eq("status", "pending"), "payments"),
+    ]).then(([players, pendingDocs, approvedDocs, rejectedDocs, pendingPayments]) => {
+      if (active) setStats({ players, pendingDocs, approvedDocs, rejectedDocs, pendingPayments });
+    });
+    return () => {
+      active = false;
+    };
+  }, [enabled]);
+  return stats;
+}
+
+/** Próximos partidos programados (desde hoy). */
+function useUpcomingMatchCount(): number | null {
+  const [n, setN] = useState<number | null>(null);
+  useEffect(() => {
+    supabase
+      .from("matches")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "scheduled")
+      .gte("match_date", todayLocalISO())
+      .then(({ count }) => setN(count ?? 0));
+  }, []);
+  return n;
+}
+
+/** Solicitud de rol (entrenador/staff) aún no aprobada por el club. */
+function usePendingRoleRequest(): string | null {
+  const auth = useAuth();
+  const [requested, setRequested] = useState<string | null>(null);
+  const userId = auth.user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    supabase
+      .from("registrations")
+      .select("requested_role")
+      .eq("user_id", userId)
+      .eq("type", "adult")
+      .maybeSingle()
+      .then(({ data }) => setRequested(data?.requested_role ?? null));
+  }, [userId]);
+  if (requested !== "coach" && requested !== "staff") return null;
+  return auth.roles.includes(requested) ? null : requested;
+}
+
+function Home({ setView }: { setView: (v: View) => void }) {
+  const auth = useAuth();
+  const role = auth.role;
+  const stats = useAdminStats(role === "admin");
+  const upcoming = useUpcomingMatchCount();
+  const pendingRole = usePendingRoleRequest();
+  const displayName = auth.fullName || auth.user?.email || "Usuario";
+  const isAdultFamilyProfile = role === "family" && auth.activeProfile?.kind === "adult";
+  const hasChildren = (auth.family?.children.length ?? 0) > 0;
 
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border border-border bg-gradient-to-br from-surface to-surface-elevated p-5">
-        {isAdultFamilyProfile ? (
+        {isAdultFamilyProfile && hasChildren ? (
           <>
             <div className="text-xs uppercase tracking-widest text-primary">
               Panel de responsables
@@ -509,11 +565,9 @@ function Home({ setView, effectiveRole }: { setView: (v: View) => void; effectiv
             <h1 className="mt-1 text-2xl font-black">
               Bienvenidos responsables de {auth.family?.reference_code ?? "esta cuenta"}
             </h1>
-            <div className="mt-3 space-y-2">
-              <div className="rounded-lg border border-border bg-background p-3">
-                <div className="text-sm font-semibold">{auth.fullName}</div>
-                <div className="text-xs text-muted-foreground">{auth.user?.email}</div>
-              </div>
+            <div className="mt-3 rounded-lg border border-border bg-background p-3">
+              <div className="text-sm font-semibold">{auth.fullName}</div>
+              <div className="text-xs text-muted-foreground">{auth.user?.email}</div>
             </div>
           </>
         ) : (
@@ -524,33 +578,31 @@ function Home({ setView, effectiveRole }: { setView: (v: View) => void; effectiv
               {role === "admin" &&
                 "Tienes control total: finanzas, validación documental, mensajería y cartelera."}
               {role === "coach" &&
-                "Gestiona la asistencia de tus equipos y comunica con jugadores y padres."}
-              {role === "player" &&
-                "Consulta tu jornada, calendario, clasificación y noticias del club."}
-              {role === "senior" &&
-                "Consulta tus convocatorias, tu cuota y los chats de tus equipos."}
-              {role === "staff" && "Consulta la cartelera y los chats del club."}
+                "Gestiona las convocatorias y la asistencia de tus equipos y comunícate con las familias."}
+              {role === "senior" && "Consulta tus convocatorias, tu cuota y los chats de tu equipo."}
+              {role === "staff" && "Consulta la cartelera, los partidos y los avisos del club."}
+              {role === "family" && "Consulta la cartelera, los partidos y los avisos del club."}
             </p>
-            {auth.family && (
-              <div className="mt-2 text-xs text-muted-foreground">
-                Cuenta:{" "}
-                <span className="font-mono font-semibold text-foreground">
-                  {auth.family.reference_code ?? "—"}
-                </span>
-                {" · "}
-                {auth.family.children.length} hijo/a{auth.family.children.length === 1 ? "" : "s"}
-              </div>
-            )}
           </>
         )}
       </div>
 
+      {pendingRole && (
+        <div className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm">
+          <div className="font-semibold">Solicitud pendiente</div>
+          <div className="text-muted-foreground">
+            Has pedido el rol de {ROLE_LABELS[pendingRole as Role]}. El club revisará tu solicitud;
+            mientras tanto puedes usar la app como cualquier otro miembro.
+          </div>
+        </div>
+      )}
+
       {role === "admin" && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Stat label="Jugadores" value={players.length} />
-          <Stat label="Aprobados" value={stats.approved} tone="success" />
-          <Stat label="Pendientes" value={stats.pending} tone="warning" />
-          <Stat label="Pagos pendientes" value={stats.paymentsDue} tone="destructive" />
+          <Stat label="Jugadores" value={stats?.players} />
+          <Stat label="Registros aprobados" value={stats?.approvedDocs} tone="success" />
+          <Stat label="Registros pendientes" value={stats?.pendingDocs} tone="warning" />
+          <Stat label="Cuotas pendientes" value={stats?.pendingPayments} tone="destructive" />
         </div>
       )}
 
@@ -558,19 +610,26 @@ function Home({ setView, effectiveRole }: { setView: (v: View) => void; effectiv
         <QuickAction
           onClick={() => setView("partidos")}
           title="Próximos partidos"
-          desc={`${matches.length} programados`}
+          desc={upcoming === null ? "Cargando…" : `${upcoming} programados`}
         />
         <QuickAction
           onClick={() => setView("chats")}
           title="Chats del club"
-          desc="Equipo, padres y difusión"
+          desc="Equipo, familias y difusión"
         />
         {role === "admin" && (
-          <QuickAction
-            onClick={() => setView("validacion")}
-            title="Validar documentos"
-            desc={`${stats.pending} pendientes`}
-          />
+          <>
+            <QuickAction
+              onClick={() => setView("validacion")}
+              title="Validar documentos"
+              desc={`${stats?.pendingDocs ?? "…"} pendientes · ${stats?.rejectedDocs ?? "…"} rechazados`}
+            />
+            <QuickAction
+              onClick={() => setView("solicitudes")}
+              title="Solicitudes de equipo y rol"
+              desc="Equipos y roles pedidos al registrarse"
+            />
+          </>
         )}
         {role === "coach" && (
           <QuickAction
@@ -579,14 +638,23 @@ function Home({ setView, effectiveRole }: { setView: (v: View) => void; effectiv
             desc="Entreno y partido"
           />
         )}
-        {(role === "parent" || role === "family") && (
-          <QuickAction
-            onClick={() => setView("pagos")}
-            title="Mis cuotas"
-            desc="Estado y justificantes"
-          />
+        {(role === "family" || role === "senior") && (
+          <>
+            <QuickAction
+              onClick={() => setView("pagos")}
+              title="Mis cuotas"
+              desc="Estado, cómo pagar y justificantes"
+            />
+            <QuickAction
+              onClick={() => setView("documentacion")}
+              title="Mi documentación"
+              desc="Estado de tus documentos y ficha federativa"
+            />
+          </>
         )}
       </div>
+
+      {isAdultFamilyProfile && hasChildren && <ChangePinCard />}
     </div>
   );
 }
@@ -597,7 +665,7 @@ function Stat({
   tone,
 }: {
   label: string;
-  value: number;
+  value: number | undefined;
   tone?: "success" | "warning" | "destructive";
 }) {
   const toneCls =
@@ -610,7 +678,7 @@ function Stat({
           : "text-primary";
   return (
     <div className="rounded-xl border border-border bg-surface p-3">
-      <div className={`text-3xl font-black ${toneCls}`}>{value}</div>
+      <div className={`text-3xl font-black ${toneCls}`}>{value ?? "…"}</div>
       <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
     </div>
   );

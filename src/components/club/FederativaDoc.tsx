@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { useSignedPlayerDocs } from "@/lib/storage";
+import { useSignedPlayerDocs, uploadOwnDoc } from "@/lib/storage";
+import { userMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -94,24 +95,17 @@ export function FederativaDoc() {
     }
     setUploadingId(regId);
     try {
-      const path = `${user.id}/federativa_${regId}_${Date.now()}.pdf`;
-      const { data: up, error: upErr } = await supabase.storage
-        .from("player-docs")
-        .upload(path, file, { upsert: true });
-      if (upErr) throw upErr;
-      const url = supabase.storage.from("player-docs").getPublicUrl(up.path).data.publicUrl;
-
+      const path = await uploadOwnDoc(user.id, "federativa", file, `federativa_${regId}.pdf`);
       const { error: updErr } = await supabase
         .from("registrations")
-        .update({ federativa_pdf_url: url, federativa_status: "pending" })
+        .update({ federativa_pdf_url: path, federativa_status: "pending" })
         .eq("id", regId);
       if (updErr) throw updErr;
 
       toast.success("Ficha federativa subida. Pendiente de validación.");
       load();
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Error desconocido";
-      toast.error(`Error al subir la ficha: ${message}`);
+    } catch (err) {
+      toast.error(userMessage(err, "No se pudo subir la ficha federativa"));
     } finally {
       setUploadingId(null);
     }

@@ -10,6 +10,7 @@ export type Database = {
     Tables: {
       announcements: {
         Row: {
+          author_name: string | null;
           author_id: string | null;
           body: string | null;
           created_at: string;
@@ -19,6 +20,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          author_name?: string | null;
           author_id?: string | null;
           body?: string | null;
           created_at?: string;
@@ -28,12 +30,76 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          author_name?: string | null;
           author_id?: string | null;
           body?: string | null;
           created_at?: string;
           id?: string;
           pinned?: boolean;
           title?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      app_settings: {
+        Row: {
+          key: string;
+          updated_at: string;
+          value: string | null;
+        };
+        Insert: {
+          key: string;
+          updated_at?: string;
+          value?: string | null;
+        };
+        Update: {
+          key?: string;
+          updated_at?: string;
+          value?: string | null;
+        };
+        Relationships: [];
+      };
+      fee_schedules: {
+        Row: {
+          created_at: string;
+          deadline_1: string;
+          deadline_2: string;
+          deadline_3: string;
+          fee_type: string;
+          id: string;
+          installment_1: number;
+          installment_2: number;
+          installment_3: number;
+          label: string;
+          single_amount: number;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          deadline_1?: string;
+          deadline_2?: string;
+          deadline_3?: string;
+          fee_type: string;
+          id?: string;
+          installment_1?: number;
+          installment_2?: number;
+          installment_3?: number;
+          label: string;
+          single_amount?: number;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          deadline_1?: string;
+          deadline_2?: string;
+          deadline_3?: string;
+          fee_type?: string;
+          id?: string;
+          installment_1?: number;
+          installment_2?: number;
+          installment_3?: number;
+          label?: string;
+          single_amount?: number;
           updated_at?: string;
         };
         Relationships: [];
@@ -183,7 +249,6 @@ export type Database = {
       };
       families_meta: {
         Row: {
-          adult_pin: string | null;
           created_at: string;
           head_email: string | null;
           head_profile_id: string | null;
@@ -192,7 +257,6 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
-          adult_pin?: string | null;
           created_at?: string;
           head_email?: string | null;
           head_profile_id?: string | null;
@@ -201,7 +265,6 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
-          adult_pin?: string | null;
           created_at?: string;
           head_email?: string | null;
           head_profile_id?: string | null;
@@ -221,6 +284,8 @@ export type Database = {
       };
       players: {
         Row: {
+          first_name: string | null;
+          last_name: string | null;
           avatar_url: string | null;
           birth_date: string | null;
           created_at: string;
@@ -237,6 +302,8 @@ export type Database = {
           user_id: string | null;
         };
         Insert: {
+          first_name?: string | null;
+          last_name?: string | null;
           avatar_url?: string | null;
           birth_date?: string | null;
           created_at?: string;
@@ -253,6 +320,8 @@ export type Database = {
           user_id?: string | null;
         };
         Update: {
+          first_name?: string | null;
+          last_name?: string | null;
           avatar_url?: string | null;
           birth_date?: string | null;
           created_at?: string;
@@ -319,6 +388,7 @@ export type Database = {
       };
       convocatorias: {
         Row: {
+          match_id: string | null;
           created_at: string;
           created_by: string | null;
           date: string;
@@ -331,6 +401,7 @@ export type Database = {
           type: string;
         };
         Insert: {
+          match_id?: string | null;
           created_at?: string;
           created_by?: string | null;
           date: string;
@@ -343,6 +414,7 @@ export type Database = {
           type?: string;
         };
         Update: {
+          match_id?: string | null;
           created_at?: string;
           created_by?: string | null;
           date?: string;
@@ -550,6 +622,10 @@ export type Database = {
       };
       payments: {
         Row: {
+          season: string | null;
+          fee_type: string | null;
+          installment_no: number | null;
+          due_date: string | null;
           amount: number;
           created_at: string;
           family_id: string | null;
@@ -562,6 +638,10 @@ export type Database = {
           status: string;
         };
         Insert: {
+          season?: string | null;
+          fee_type?: string | null;
+          installment_no?: number | null;
+          due_date?: string | null;
           amount?: number;
           created_at?: string;
           family_id?: string | null;
@@ -574,6 +654,10 @@ export type Database = {
           status?: string;
         };
         Update: {
+          season?: string | null;
+          fee_type?: string | null;
+          installment_no?: number | null;
+          due_date?: string | null;
           amount?: number;
           created_at?: string;
           family_id?: string | null;
@@ -589,6 +673,9 @@ export type Database = {
       };
       registrations: {
         Row: {
+          requested_role: string | null;
+          requested_team_id: string | null;
+          player_id: string | null;
           auth_data_sharing: boolean | null;
           auth_image: boolean | null;
           auth_medical: boolean | null;
@@ -619,6 +706,9 @@ export type Database = {
           user_id: string | null;
         };
         Insert: {
+          requested_role?: string | null;
+          requested_team_id?: string | null;
+          player_id?: string | null;
           auth_data_sharing?: boolean | null;
           auth_image?: boolean | null;
           auth_medical?: boolean | null;
@@ -649,6 +739,9 @@ export type Database = {
           user_id?: string | null;
         };
         Update: {
+          requested_role?: string | null;
+          requested_team_id?: string | null;
+          player_id?: string | null;
           auth_data_sharing?: boolean | null;
           auth_image?: boolean | null;
           auth_medical?: boolean | null;
@@ -717,6 +810,8 @@ export type Database = {
       };
       profiles: {
         Row: {
+          first_name: string | null;
+          last_name: string | null;
           avatar_url: string | null;
           created_at: string;
           email: string;
@@ -727,6 +822,8 @@ export type Database = {
           username: string | null;
         };
         Insert: {
+          first_name?: string | null;
+          last_name?: string | null;
           avatar_url?: string | null;
           created_at?: string;
           email: string;
@@ -737,6 +834,8 @@ export type Database = {
           username?: string | null;
         };
         Update: {
+          first_name?: string | null;
+          last_name?: string | null;
           avatar_url?: string | null;
           created_at?: string;
           email?: string;
@@ -750,6 +849,7 @@ export type Database = {
       };
       provisioned_credentials: {
         Row: {
+          expires_at: string;
           child_name: string | null;
           created_at: string;
           created_by: string | null;
@@ -762,6 +862,7 @@ export type Database = {
           username: string;
         };
         Insert: {
+          expires_at?: string;
           child_name?: string | null;
           created_at?: string;
           created_by?: string | null;
@@ -774,6 +875,7 @@ export type Database = {
           username: string;
         };
         Update: {
+          expires_at?: string;
           child_name?: string | null;
           created_at?: string;
           created_by?: string | null;
@@ -922,11 +1024,35 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      can_access_channel: {
+        Args: { _channel: string; _team_id: string | null };
+        Returns: boolean;
+      };
+      chat_channel_open: {
+        Args: { _kind: string; _team_id: string | null };
+        Returns: boolean;
+      };
+      choose_single_payment: {
+        Args: { _player_id: string; _season: string };
+        Returns: undefined;
+      };
+      clear_my_provisioned_password: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
+      };
+      complete_registration: {
+        Args: { _payload: Json };
+        Returns: Json;
+      };
       compute_family_reference_code: {
         Args: { _family_id: string };
         Returns: string;
       };
       derive_age_category: { Args: { _category: string }; Returns: string };
+      emit_season_fees: {
+        Args: { _season: string; _due_dates: string[]; _player_ids?: string[] | null };
+        Returns: number;
+      };
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"];
@@ -934,21 +1060,29 @@ export type Database = {
         };
         Returns: boolean;
       };
-      user_can_access_team_channel: {
-        Args: { _channel: string; _team_id: string; _user_id: string };
-        Returns: boolean;
+      list_players_for_doubling: {
+        Args: { _convocatoria_id: string };
+        Returns: { id: string; full_name: string; team_id: string | null; team_name: string | null }[];
       };
-      set_self_registration_role: {
-        Args: { _role: string };
+      purge_expired_credentials: {
+        Args: Record<PropertyKey, never>;
+        Returns: number;
+      };
+      reset_adult_pin: {
+        Args: { _family_id: string };
+        Returns: undefined;
+      };
+      set_adult_pin: {
+        Args: { _new_pin: string; _current_pin?: string | null };
         Returns: undefined;
       };
       set_player_dorsal: {
         Args: { _player_id: string; _team_id: string; _dorsal: number };
         Returns: undefined;
       };
-      clear_my_provisioned_password: {
-        Args: Record<PropertyKey, never>;
-        Returns: undefined;
+      verify_adult_pin: {
+        Args: { _pin: string };
+        Returns: string;
       };
     };
     Enums: {

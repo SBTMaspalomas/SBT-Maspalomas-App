@@ -3,9 +3,20 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { Shield, Users, Search, RefreshCw, Baby, MessageSquareLock, Filter } from "lucide-react";
+import {
+  Shield,
+  Users,
+  Search,
+  RefreshCw,
+  Baby,
+  MessageSquareLock,
+  Filter,
+  KeyRound,
+} from "lucide-react";
+import { useAuth } from "@/lib/auth-context";
+import { knownRoles, primaryRole, type Role } from "@/lib/roles";
+import { userMessage } from "@/lib/errors";
 
-type Role = "admin" | "coach" | "parent" | "player" | "family" | "senior" | "staff";
 
 interface TeamRow {
   id: string;
@@ -43,8 +54,6 @@ interface Row {
 const ROLE_LABEL: Record<Role, string> = {
   admin: "Administrador",
   coach: "Entrenador",
-  parent: "Padre/Madre",
-  player: "Jugador",
   family: "Familia",
   senior: "Jugador Senior",
   staff: "Staff",
@@ -54,6 +63,7 @@ const ROLE_LABEL: Record<Role, string> = {
 const ASSIGNABLE_ROLES: Role[] = ["family", "senior", "coach", "staff", "admin"];
 
 export function RoleManager() {
+  const { user } = useAuth();
   const [rows, setRows] = useState<Row[]>([]);
   const [teams, setTeams] = useState<TeamRow[]>([]);
   const [players, setPlayers] = useState<PlayerRow[]>([]);
@@ -95,24 +105,9 @@ export function RoleManager() {
     setPlayers((playersData ?? []) as PlayerRow[]);
     setFamilies((familiesData ?? []) as FamilyRow[]);
 
-    const roleMap = new Map<string, Role>();
     const rolesByUser = new Map<string, Role[]>();
     (roles ?? []).forEach((r) => {
-      const arr = rolesByUser.get(r.user_id) ?? [];
-      arr.push(r.role as Role);
-      rolesByUser.set(r.user_id, arr);
-    });
-    rolesByUser.forEach((roleList, userId) => {
-      let role: Role = "family";
-      if (roleList.includes("admin")) role = "admin";
-      else if (roleList.includes("coach")) role = "coach";
-      else if (roleList.includes("family")) role = "family";
-      else if (roleList.includes("senior")) role = "senior";
-      else if (roleList.includes("staff")) role = "staff";
-      else if (roleList.includes("parent")) role = "parent";
-      else if (roleList.includes("player")) role = "player";
-      else role = roleList[0];
-      roleMap.set(userId, role);
+      rolesByUser.set(r.user_id, knownRoles([...(rolesByUser.get(r.user_id) ?? []), r.role]));
     });
     const teamMap = new Map<string, string[]>();
     (ct ?? []).forEach((r) => {
@@ -137,7 +132,7 @@ export function RoleManager() {
           id: p.id,
           email: p.email,
           full_name: p.full_name,
-          role: roleMap.get(p.id) ?? "family",
+          role: primaryRole(rolesByUser.get(p.id) ?? []),
           roles: rolesByUser.get(p.id) ?? [],
           teamIds: teamMap.get(p.id) ?? [],
           familyId: fam?.id ?? null,
@@ -155,22 +150,22 @@ export function RoleManager() {
     load();
   }, [load]);
 
+  const adminCount = rows.filter((r) => r.roles.includes("admin")).length;
+
   // Alta/baja aditiva de roles. Un usuario puede tener varios roles a la vez.
-  // Reglas de compatibilidad: ADULTO RESPONSABLE (family) es incompatible con
-  // JUGADOR (player); SENIOR sí es compatible con family.
+  // La base de datos impide además quedarse sin administradores (ver M4).
   const toggleRole = async (userId: string, currentRoles: Role[], role: Role) => {
     const has = currentRoles.includes(role);
-    if (!has) {
-      if (role === "family" && currentRoles.includes("player")) {
-        toast.error("Incompatible: un jugador no puede ser adulto responsable");
-        return;
-      }
-      if (role === "player" && currentRoles.includes("family")) {
-        toast.error("Incompatible: un adulto responsable no puede ser jugador (usa Senior)");
-        return;
-      }
-    } else if (currentRoles.length === 1) {
+    if (has && currentRoles.length === 1) {
       toast.error("Un usuario debe conservar al menos un rol");
+      return;
+    }
+    if (has && role === "admin" && userId === user?.id) {
+      toast.error("No puedes quitarte a ti mismo el rol de administrador");
+      return;
+    }
+    if (has && role === "admin" && adminCount <= 1) {
+      toast.error("Debe quedar al menos un administrador");
       return;
     }
 
@@ -182,7 +177,7 @@ export function RoleManager() {
         .eq("user_id", userId)
         .eq("role", role);
       if (error) {
-        toast.error(`Error al quitar rol: ${error.message}`);
+        toast.error(userMessage(error, "No se pudo quitar el rol"));
         setSavingId(null);
         return;
       }
@@ -191,7 +186,7 @@ export function RoleManager() {
     } else {
       const { error } = await supabase.from("user_roles").insert({ user_id: userId, role });
       if (error) {
-        toast.error(`Error al asignar rol: ${error.message}`);
+        toast.error(userMessage(error, "No se pudo asignar el rol"));
         setSavingId(null);
         return;
       }
@@ -203,11 +198,21 @@ export function RoleManager() {
 
   const toggleTeam = async (userId: string, teamId: string, assigned: boolean) => {
     setSavingId(userId);
-    if (assigned)
-      await supabase.from("coach_teams").delete().eq("user_id", userId).eq("team_id", teamId);
-    else await supabase.from("coach_teams").insert({ user_id: userId, team_id: teamId });
+    const { error } = assigned
+      ? await supabase.from("coach_teams").delete().eq("user_id", userId).eq("team_id", teamId)
+      : await supabase.from("coach_teams").insert({ user_id: userId, team_id: teamId });
+    if (error) toast.error(userMessage(error, "No se pudo actualizar el equipo del entrenador"));
     setSavingId(null);
     load();
+  };
+
+  // El PIN de adultos lo elige la familia; si lo olvida, el club lo borra y la
+  // familia crea uno nuevo la próxima vez que entre en el perfil de adultos.
+  const resetPin = async (familyId: string) => {
+    if (!window.confirm("¿Restablecer el PIN de adultos de esta familia?")) return;
+    const { error } = await supabase.rpc("reset_adult_pin", { _family_id: familyId });
+    if (error) return toast.error(userMessage(error, "No se pudo restablecer el PIN"));
+    toast.success("PIN restablecido. La familia creará uno nuevo al entrar.");
   };
 
   const ensureFamily = async (userId: string, email: string): Promise<string | null> => {
@@ -419,6 +424,17 @@ export function RoleManager() {
                           <span className="rounded-full bg-primary/15 px-2 py-0.5 font-mono text-[10px] font-bold text-primary">
                             {u.referenceCode}
                           </span>
+                        )}
+                        {u.familyId && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 gap-1 text-xs"
+                            onClick={() => resetPin(u.familyId!)}
+                          >
+                            <KeyRound className="h-3.5 w-3.5" />
+                            Restablecer PIN
+                          </Button>
                         )}
                         {u.familyId && (
                           <Button

@@ -1,5 +1,5 @@
-import { useState, useMemo, useEffect, useRef } from "react";
-import { useAuth, ADULT_PIN, type FamilyChild } from "@/lib/auth-context";
+import { useState, useMemo, useEffect } from "react";
+import { useAuth, type FamilyChild } from "@/lib/auth-context";
 import { useMatches } from "@/hooks/use-matches";
 import { type MatchRow } from "@/lib/matches";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,8 @@ import { UserCog, Baby, ShieldCheck, CalendarDays, ArrowLeft, LogOut, Trophy } f
 import { supabase } from "@/integrations/supabase/client";
 import { useSignedPlayerDoc } from "@/lib/storage";
 import { AvatarUpload } from "./AvatarUpload";
+import { PinPad } from "./PinPad";
+import { todayLocalISO } from "@/lib/dates";
 
 function initials(name: string) {
   return name
@@ -31,63 +33,75 @@ function ageFrom(birth: string | null) {
 
 export function FamilySelector() {
   const auth = useAuth();
-  const [mode, setMode] = useState<"pick" | "pin">("pick");
-  const [pinDigits, setPinDigits] = useState(["", "", "", ""]);
-  const pinRefs = [
-    useRef<HTMLInputElement>(null),
-    useRef<HTMLInputElement>(null),
-    useRef<HTMLInputElement>(null),
-    useRef<HTMLInputElement>(null),
-  ];
+  // pick: elegir perfil · pin: introducir PIN · create: crear PIN (primera vez)
+  const [mode, setMode] = useState<"pick" | "pin" | "create">("pick");
+  const [resetKey, setResetKey] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [firstPin, setFirstPin] = useState<string | null>(null);
 
   const family = auth.family;
   const children = family?.children ?? [];
 
-  const handleSubmitPin = (value: string) => {
-    if (auth.selectAdult(value)) {
+  const back = () => {
+    setMode("pick");
+    setFirstPin(null);
+    setResetKey((k) => k + 1);
+  };
+
+  const handleSubmitPin = async (value: string) => {
+    setBusy(true);
+    const result = await auth.selectAdult(value);
+    setBusy(false);
+    if (result === "ok") {
       toast.success("Bienvenido, adulto responsable");
+      return;
+    }
+    setResetKey((k) => k + 1);
+    if (result === "not_set") {
+      toast.info("Todavía no tienes PIN. Créalo ahora.");
+      setMode("create");
+    } else if (result === "locked") {
+      toast.error("Demasiados intentos fallidos. Espera 5 minutos y vuelve a probar.");
     } else {
-      setPinDigits(["", "", "", ""]);
-      pinRefs[0].current?.focus();
       toast.error("PIN incorrecto");
     }
   };
 
-  const handlePinDigitChange = (index: number, raw: string) => {
-    const digit = raw.replace(/\D/g, "").slice(-1);
-    const next = [...pinDigits];
-    next[index] = digit;
-    setPinDigits(next);
-    if (digit && index < 3) {
-      pinRefs[index + 1].current?.focus();
+  // Crear PIN: se pide dos veces para evitar errores de tecleo.
+  const handleCreatePin = async (value: string) => {
+    if (!firstPin) {
+      setFirstPin(value);
+      setResetKey((k) => k + 1);
+      return;
     }
-    if (next.every((d) => d !== "")) {
-      handleSubmitPin(next.join(""));
+    if (value !== firstPin) {
+      toast.error("Los dos PIN no coinciden. Empieza de nuevo.");
+      setFirstPin(null);
+      setResetKey((k) => k + 1);
+      return;
+    }
+    setBusy(true);
+    try {
+      await auth.setAdultPin(value);
+      const result = await auth.selectAdult(value);
+      if (result === "ok") toast.success("PIN creado. Recuérdalo: lo necesitarás para entrar.");
+    } catch (err) {
+      console.error(err);
+      toast.error("No se pudo guardar el PIN. Inténtalo de nuevo.");
+      setFirstPin(null);
+      setResetKey((k) => k + 1);
+    } finally {
+      setBusy(false);
     }
   };
 
-  const handlePinKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Backspace" && !pinDigits[index] && index > 0) {
-      pinRefs[index - 1].current?.focus();
-    }
-  };
-
-  useEffect(() => {
-    if (mode === "pin") {
-      pinRefs[0].current?.focus();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode]);
-
-  if (mode === "pin") {
+  if (mode === "pin" || mode === "create") {
+    const creating = mode === "create";
     return (
       <div className="min-h-[calc(100vh-4rem)] bg-gradient-to-b from-background to-surface p-6">
         <div className="mx-auto max-w-sm space-y-6 text-center">
           <button
-            onClick={() => {
-              setMode("pick");
-              setPinDigits(["", "", "", ""]);
-            }}
+            onClick={back}
             className="mx-auto flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="h-3 w-3" /> volver a perfiles
@@ -98,27 +112,20 @@ export function FamilySelector() {
           <div>
             <h2 className="text-2xl font-black">Adultos Responsables</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Introduce el PIN de 4 dígitos para acceder.
+              {!creating && "Introduce el PIN de 4 dígitos para acceder."}
+              {creating && !firstPin && "Elige un PIN de 4 dígitos para proteger este perfil."}
+              {creating && firstPin && "Repite el PIN para confirmarlo."}
             </p>
           </div>
-          <div className="flex justify-center gap-3">
-            {[0, 1, 2, 3].map((i) => (
-              <input
-                key={i}
-                ref={pinRefs[i]}
-                type="password"
-                inputMode="numeric"
-                autoComplete="off"
-                maxLength={1}
-                value={pinDigits[i]}
-                onChange={(e) => handlePinDigitChange(i, e.target.value)}
-                onKeyDown={(e) => handlePinKeyDown(i, e)}
-                className="h-14 w-14 rounded-lg border border-input bg-background text-center text-xl focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            ))}
-          </div>
+          <PinPad
+            resetKey={resetKey}
+            disabled={busy}
+            label={creating ? "Nuevo PIN" : "PIN"}
+            onComplete={creating ? handleCreatePin : handleSubmitPin}
+          />
           <p className="text-[11px] text-muted-foreground">
-            Introduce tu PIN personal de 4 dígitos.
+            El PIN evita que los menores entren en el perfil de los adultos. Si lo olvidas, pide
+            al club que lo restablezca.
           </p>
         </div>
       </div>
@@ -228,7 +235,7 @@ function ChildTile({ child, onClick }: { child: FamilyChild; onClick: () => void
       .from("teams")
       .select("id, name, category")
       .then(({ data }) => {
-        const t = (data ?? []).find((x) => x.id === child.team_id || x.name === child.team_id);
+        const t = (data ?? []).find((x) => x.id === child.team_id);
         if (t) setTeamName(`${t.name} (${t.category})`);
       });
   }, [child.team_id]);
@@ -302,7 +309,7 @@ function FamilyTeams({ children }: { children: FamilyChild[] }) {
           </div>
           <div className="space-y-2">
             {children.map((child) => {
-              const team = teams.find((t) => t.id === child.team_id || t.name === child.team_id);
+              const team = teams.find((t) => t.id === child.team_id);
               if (!team) return null;
               return (
                 <div
@@ -345,16 +352,18 @@ function FamilyAgenda({ children }: { children: FamilyChild[] }) {
 
   const items = useMemo(() => {
     if (children.length === 0) return [];
+    const today = todayLocalISO();
     const childTeamUuid = new Map<string, string | null>();
     children.forEach((c) => {
-      const t = teams.find((x) => x.id === c.team_id || x.name === c.team_id);
+      const t = teams.find((x) => x.id === c.team_id);
       childTeamUuid.set(c.id, t?.id ?? null);
     });
     const rows: { match: MatchRow; child: FamilyChild }[] = [];
     children.forEach((c) => {
       const uuid = childTeamUuid.get(c.id);
       if (!uuid) return;
-      matches.filter((m) => m.team_id === uuid).forEach((m) => rows.push({ match: m, child: c }));
+      matches
+        .filter((m) => m.team_id === uuid && m.status === "scheduled" && m.match_date >= today).forEach((m) => rows.push({ match: m, child: c }));
     });
     return rows
       .sort((a, b) =>
