@@ -594,18 +594,21 @@ export function ConvocatoriesManager() {
                       </Badge>
                       <Badge
                         variant="outline"
-                        className={`text-xs ${belowMin ? "bg-red-500/10 text-red-600 border-red-500/40 font-semibold" : "bg-green-50 text-green-700"}`}
+                        className={`text-xs ${belowMin ? "bg-red-500/10 text-red-600 border-red-500/40 font-semibold" : "bg-green-500/10 text-green-400 border-green-500/30"}`}
                       >
                         ✓ {confirmed}
                         {min != null ? ` / ${min}` : ""} confirmados
                       </Badge>
                       {problems > 0 && (
-                        <Badge variant="outline" className="text-xs bg-yellow-50 text-yellow-700">
+                        <Badge
+                          variant="outline"
+                          className="text-xs bg-yellow-500/10 text-yellow-400 border-yellow-500/30"
+                        >
                           ⚠ {problems}
                         </Badge>
                       )}
                       {pending > 0 && (
-                        <Badge variant="outline" className="text-xs bg-gray-50 text-gray-700">
+                        <Badge variant="outline" className="text-xs bg-muted text-muted-foreground">
                           ? {pending}
                         </Badge>
                       )}
@@ -674,7 +677,7 @@ export function ConvocatoriesManager() {
                       </Badge>
                       <Badge
                         variant="outline"
-                        className={`text-sm ${belowMin ? "bg-red-500/10 text-red-600 border-red-500/40 font-bold" : "bg-green-50 text-green-700 font-semibold"}`}
+                        className={`text-sm ${belowMin ? "bg-red-500/10 text-red-600 border-red-500/40 font-bold" : "bg-green-500/10 text-green-400 border-green-500/30 font-semibold"}`}
                       >
                         {confirmed}
                         {min != null ? ` / ${min}` : ""} confirmados

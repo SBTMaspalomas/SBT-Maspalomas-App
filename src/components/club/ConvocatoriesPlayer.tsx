@@ -254,11 +254,11 @@ export function ConvocatoriesPlayer({ playerId: playerIdProp }: { playerId?: str
                     </div>
 
                     {response?.problem_type && (
-                      <div className="mt-2 rounded bg-yellow-50 p-2 text-xs">
+                      <div className="mt-2 rounded border border-yellow-500/30 bg-yellow-500/10 p-2 text-xs">
                         <p className="font-medium text-yellow-900">
                           {PROBLEM_LABELS[response.problem_type] ?? response.problem_type}
                         </p>
-                        {response.notes && <p className="text-yellow-800">{response.notes}</p>}
+                        {response.notes && <p className="text-yellow-300">{response.notes}</p>}
                       </div>
                     )}
                   </div>

@@ -278,7 +278,7 @@ export function Attendance() {
               />
             </div>
             {date !== today && (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+              <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-300">
                 Editando una fecha anterior
               </div>
             )}
@@ -312,7 +312,7 @@ export function Attendance() {
                           "flex h-14 items-center justify-center rounded-xl border text-sm font-semibold transition",
                           status === "present"
                             ? "border-emerald-700 bg-emerald-600 text-white shadow-sm"
-                            : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100",
+                            : "border-emerald-500/40 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20",
                         ].join(" ")}
                       >
                         Asiste
@@ -324,7 +324,7 @@ export function Attendance() {
                           "flex h-14 items-center justify-center rounded-xl border text-sm font-semibold transition",
                           status === "late"
                             ? "border-amber-700 bg-amber-500 text-white shadow-sm"
-                            : "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100",
+                            : "border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20",
                         ].join(" ")}
                       >
                         <span className="mr-2 text-base">⏱️</span>Retraso
@@ -336,7 +336,7 @@ export function Attendance() {
                           "flex h-14 items-center justify-center rounded-xl border text-sm font-semibold transition",
                           status === "absent"
                             ? "border-red-700 bg-red-600 text-white shadow-sm"
-                            : "border-red-200 bg-red-50 text-red-700 hover:bg-red-100",
+                            : "border-red-500/40 bg-red-500/10 text-red-400 hover:bg-red-500/20",
                         ].join(" ")}
                       >
                         Falta
