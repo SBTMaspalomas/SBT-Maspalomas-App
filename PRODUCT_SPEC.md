@@ -30,7 +30,7 @@ La aplicación usa un modelo de **roles** con vistas y permisos diferenciados, y
 
 | Capa | Tecnología |
 |------|-----------|
-| Framework | **React 19** sobre **TanStack Start** (SSR) + **TanStack Router** (file-based routing) |
+| Framework | **React 19** sobre **TanStack Start** (SSR) + **TanStack Router** (file-based routing). Versiones fijadas exactas en `package.json`: `@tanstack/react-start` 1.168.61 (corrige la vulnerabilidad XSS CVE-2026-102989, presente hasta 1.168.59; Vercel bloquea el despliegue de versiones vulnerables), `@tanstack/react-router` 1.170.42 y `@tanstack/router-plugin` 1.168.43, que son las que exige esa versión de Start para no duplicar el router. Al actualizar Start hay que mover las tres juntas. |
 | Bundler / dev | **Vite 8**, configuración envuelta por `@lovable.dev/vite-tanstack-config` |
 | Estilos | **Tailwind CSS 4** (`@tailwindcss/vite`) + `tw-animate-css` |
 | Componentes UI | **shadcn/ui** (estilo *new-york*), primitivas **Radix UI**, iconos **lucide-react** |
