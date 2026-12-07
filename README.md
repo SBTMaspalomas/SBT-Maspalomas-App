@@ -14,6 +14,7 @@ almacenamiento) y publicada en **Vercel**. El proyecto está conectado a
 
 | Documento | Para quién | Contenido |
 |---|---|---|
+| [`INFORME_AUDITORIA_REMEDIACION.md`](./INFORME_AUDITORIA_REMEDIACION.md) ([Word](./INFORME_AUDITORIA_REMEDIACION.docx)) | Dirección del club y desarrollo | Informe con resumen ejecutivo: qué estaba mal, decisiones, qué se ha hecho, qué falta y siguientes pasos. |
 | [`GUIA_DECISIONES.md`](./GUIA_DECISIONES.md) | Todo el mundo | Qué se ha cambiado, decisiones tomadas y alternativas, tareas pendientes. |
 | [`MANUAL_USUARIO.md`](./MANUAL_USUARIO.md) | Usuarios del club | Cómo usar la app, por rol. |
 | [`PRODUCT_SPEC.md`](./PRODUCT_SPEC.md) | Desarrollo | Especificación de todo lo implementado. |
