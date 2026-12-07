@@ -38,27 +38,29 @@ interface RegRow {
   federativa_status: string | null;
 }
 
-const STATE_UI: Record<
-  DocStatus | "missing",
-  { label: string; cls: string; icon: typeof Clock }
-> = {
-  missing: { label: "Sin aportar", cls: "border-border text-muted-foreground", icon: CircleDashed },
-  pending: {
-    label: "En revisión",
-    cls: "border-yellow-500/30 bg-yellow-500/10 text-yellow-400",
-    icon: Clock,
-  },
-  approved: {
-    label: "Aprobado",
-    cls: "border-green-500/30 bg-green-500/10 text-green-400",
-    icon: CheckCircle2,
-  },
-  rejected: {
-    label: "Rechazado",
-    cls: "border-red-500/30 bg-red-500/10 text-red-400",
-    icon: XCircle,
-  },
-};
+const STATE_UI: Record<DocStatus | "missing", { label: string; cls: string; icon: typeof Clock }> =
+  {
+    missing: {
+      label: "Sin aportar",
+      cls: "border-border text-muted-foreground",
+      icon: CircleDashed,
+    },
+    pending: {
+      label: "En revisión",
+      cls: "border-yellow-500/30 bg-yellow-500/10 text-yellow-400",
+      icon: Clock,
+    },
+    approved: {
+      label: "Aprobado",
+      cls: "border-green-500/30 bg-green-500/10 text-green-400",
+      icon: CheckCircle2,
+    },
+    rejected: {
+      label: "Rechazado",
+      cls: "border-red-500/30 bg-red-500/10 text-red-400",
+      icon: XCircle,
+    },
+  };
 
 /** Documentos que la familia puede volver a aportar desde aquí (la ficha federativa
  * tiene su propio apartado más abajo). */
@@ -138,13 +140,7 @@ export function MyDocuments() {
             puedes subirlo aquí.
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={load}
-          disabled={loading}
-          aria-label="Recargar"
-        >
+        <Button variant="outline" size="sm" onClick={load} disabled={loading} aria-label="Recargar">
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
         </Button>
       </div>

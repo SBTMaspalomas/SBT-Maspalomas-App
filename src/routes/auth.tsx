@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast, Toaster } from "sonner";
+import { authMessage } from "@/lib/errors";
 import { Eye, EyeOff } from "lucide-react";
 import { useLogoUrl } from "@/hooks/use-branding";
 
@@ -79,7 +80,7 @@ function AuthPage() {
       password,
     });
     setLoading(false);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(authMessage(error, "No se pudo iniciar sesión"));
     toast.success("¡Bienvenido!");
     navigate({ to: "/" });
   };
@@ -96,7 +97,7 @@ function AuthPage() {
       },
     });
     setLoading(false);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(authMessage(error, "No se pudo crear la cuenta"));
     toast.success("Cuenta creada. Iniciando sesión...");
     // auto-confirm is on → session is active
     const { data } = await supabase.auth.getSession();
@@ -111,7 +112,10 @@ function AuthPage() {
       redirectTo: `${window.location.origin}/reset-password`,
     });
     setLoading(false);
-    if (error) return toast.error(error.message);
+    // Salvo por exceso de intentos, se muestra siempre el mismo mensaje: así no se
+    // revela si un correo está registrado o no.
+    if (error && /rate_limit/.test(error.code ?? "")) return toast.error(authMessage(error));
+    if (error) console.error(error);
     toast.success("Si el correo existe, te enviaremos instrucciones.");
     setMode("login");
   };

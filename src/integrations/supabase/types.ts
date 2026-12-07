@@ -1062,7 +1062,12 @@ export type Database = {
       };
       list_players_for_doubling: {
         Args: { _convocatoria_id: string };
-        Returns: { id: string; full_name: string; team_id: string | null; team_name: string | null }[];
+        Returns: {
+          id: string;
+          full_name: string;
+          team_id: string | null;
+          team_name: string | null;
+        }[];
       };
       purge_expired_credentials: {
         Args: Record<PropertyKey, never>;

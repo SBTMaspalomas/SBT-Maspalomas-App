@@ -124,8 +124,8 @@ export function FamilySelector() {
             onComplete={creating ? handleCreatePin : handleSubmitPin}
           />
           <p className="text-[11px] text-muted-foreground">
-            El PIN evita que los menores entren en el perfil de los adultos. Si lo olvidas, pide
-            al club que lo restablezca.
+            El PIN evita que los menores entren en el perfil de los adultos. Si lo olvidas, pide al
+            club que lo restablezca.
           </p>
         </div>
       </div>
@@ -363,7 +363,8 @@ function FamilyAgenda({ children }: { children: FamilyChild[] }) {
       const uuid = childTeamUuid.get(c.id);
       if (!uuid) return;
       matches
-        .filter((m) => m.team_id === uuid && m.status === "scheduled" && m.match_date >= today).forEach((m) => rows.push({ match: m, child: c }));
+        .filter((m) => m.team_id === uuid && m.status === "scheduled" && m.match_date >= today)
+        .forEach((m) => rows.push({ match: m, child: c }));
     });
     return rows
       .sort((a, b) =>

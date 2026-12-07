@@ -32,7 +32,15 @@ function ownTeamName(m: MatchRow, teams: TeamInfo[]): string {
   return teams.find((t) => t.id === m.team_id)?.name ?? "SBT Maspalomas";
 }
 
-function MatchCard({ m, teams, highlight }: { m: MatchRow; teams: TeamInfo[]; highlight?: boolean }) {
+function MatchCard({
+  m,
+  teams,
+  highlight,
+}: {
+  m: MatchRow;
+  teams: TeamInfo[];
+  highlight?: boolean;
+}) {
   const { local, visitante } = localVisitante(m, ownTeamName(m, teams));
   return (
     <div
@@ -117,9 +125,7 @@ export function PlayerView({ childId }: Props = {}) {
       ]);
       const ids = Array.from(
         new Set(
-          [player?.team_id, ...(extra ?? []).map((r) => r.team_id)].filter(
-            (x): x is string => !!x,
-          ),
+          [player?.team_id, ...(extra ?? []).map((r) => r.team_id)].filter((x): x is string => !!x),
         ),
       );
       const { data: teamRows } = ids.length

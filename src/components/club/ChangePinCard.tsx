@@ -60,7 +60,12 @@ export function ChangePinCard() {
         <KeyRound className="h-4 w-4 text-primary" />
         <div className="font-semibold">PIN de adultos</div>
         {step === "idle" ? (
-          <Button size="sm" variant="outline" className="ml-auto" onClick={() => setStep("current")}>
+          <Button
+            size="sm"
+            variant="outline"
+            className="ml-auto"
+            onClick={() => setStep("current")}
+          >
             Cambiar PIN
           </Button>
         ) : (

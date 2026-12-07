@@ -225,8 +225,7 @@ export function PaymentsAdmin() {
     if (fStatus === "review" && !(p.status === "pending" && p.receipt_url)) return false;
     if (fStatus !== "all" && fStatus !== "review" && p.status !== fStatus) return false;
     if (fTeam !== "all" && (!p.player_id || playerTeam.get(p.player_id) !== fTeam)) return false;
-    if (search && !(p.player_name ?? "").toLowerCase().includes(search.toLowerCase()))
-      return false;
+    if (search && !(p.player_name ?? "").toLowerCase().includes(search.toLowerCase())) return false;
     return true;
   });
 
@@ -724,8 +723,8 @@ export function PaymentsParent({ playerId }: { playerId?: string } = {}) {
                       </div>
                       {payment.status === "rejected" && (
                         <p className="mt-1 text-xs">
-                          El club no ha podido validar el justificante. Revisa el importe y vuelve
-                          a subirlo, o contacta con la administración.
+                          El club no ha podido validar el justificante. Revisa el importe y vuelve a
+                          subirlo, o contacta con la administración.
                         </p>
                       )}
                       <div className="mt-2 flex flex-wrap gap-2">

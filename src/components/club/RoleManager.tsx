@@ -17,7 +17,6 @@ import { useAuth } from "@/lib/auth-context";
 import { knownRoles, primaryRole, type Role } from "@/lib/roles";
 import { userMessage } from "@/lib/errors";
 
-
 interface TeamRow {
   id: string;
   name: string;

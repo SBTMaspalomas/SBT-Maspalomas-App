@@ -579,7 +579,8 @@ function Home({ setView }: { setView: (v: View) => void }) {
                 "Tienes control total: finanzas, validación documental, mensajería y cartelera."}
               {role === "coach" &&
                 "Gestiona las convocatorias y la asistencia de tus equipos y comunícate con las familias."}
-              {role === "senior" && "Consulta tus convocatorias, tu cuota y los chats de tu equipo."}
+              {role === "senior" &&
+                "Consulta tus convocatorias, tu cuota y los chats de tu equipo."}
               {role === "staff" && "Consulta la cartelera, los partidos y los avisos del club."}
               {role === "family" && "Consulta la cartelera, los partidos y los avisos del club."}
             </p>

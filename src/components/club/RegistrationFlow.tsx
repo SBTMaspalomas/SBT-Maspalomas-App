@@ -151,9 +151,9 @@ export function RegistrationFlow({ onComplete }: { onComplete: () => void | Prom
     auth_medical: false,
     auth_data_sharing: false,
   });
-  const [docFiles, setDocFiles] = useState<
-    Partial<Record<"photo" | "dniFront" | "dniBack", File>>
-  >({});
+  const [docFiles, setDocFiles] = useState<Partial<Record<"photo" | "dniFront" | "dniBack", File>>>(
+    {},
+  );
   const [signature, setSignature] = useState("");
 
   useEffect(() => {
@@ -427,9 +427,7 @@ export function RegistrationFlow({ onComplete }: { onComplete: () => void | Prom
                   </SelectTrigger>
                   <SelectContent>{teamOptions}</SelectContent>
                 </Select>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  El club confirmará el equipo.
-                </p>
+                <p className="mt-1 text-xs text-muted-foreground">El club confirmará el equipo.</p>
               </div>
             )}
             <Button onClick={goFromStep1} className="w-full">
@@ -667,9 +665,7 @@ export function RegistrationFlow({ onComplete }: { onComplete: () => void | Prom
                 <Checkbox
                   id="auth-data"
                   checked={docs.auth_data_sharing}
-                  onCheckedChange={(v) =>
-                    setDocs((d) => ({ ...d, auth_data_sharing: v === true }))
-                  }
+                  onCheckedChange={(v) => setDocs((d) => ({ ...d, auth_data_sharing: v === true }))}
                 />
                 <Label htmlFor="auth-data" className="text-sm font-semibold text-foreground">
                   (Obligatoria) Autorizo que se compartan nuestros datos personales con

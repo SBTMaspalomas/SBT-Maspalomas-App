@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast, Toaster } from "sonner";
+import { authMessage } from "@/lib/errors";
 
 export const Route = createFileRoute("/set-password")({
   head: () => ({ meta: [{ title: "Crea tu contraseña · SBT Maspalomas" }] }),
@@ -46,7 +47,7 @@ function SetPasswordPage() {
     });
     if (error) {
       setLoading(false);
-      return toast.error(error.message);
+      return toast.error(authMessage(error, "No se pudo cambiar la contraseña"));
     }
     // Invalidar la contraseña temporal guardada (best-effort: no bloquea el flujo).
     await supabase.rpc("clear_my_provisioned_password");

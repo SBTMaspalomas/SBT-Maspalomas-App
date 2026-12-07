@@ -32,3 +32,26 @@ export function userMessage(err: unknown, fallback = "No se pudo completar la op
   }
   return fallback;
 }
+
+/**
+ * Errores de inicio de sesión / cuentas (Supabase Auth) en español. No se
+ * muestra el texto original (en inglés y a veces demasiado revelador).
+ */
+const AUTH_MESSAGES: Record<string, string> = {
+  invalid_credentials: "Usuario o contraseña incorrectos",
+  email_not_confirmed: "Tienes que confirmar tu correo antes de entrar",
+  user_already_exists: "Ya existe una cuenta con ese correo. Prueba a iniciar sesión",
+  email_exists: "Ya existe una cuenta con ese correo. Prueba a iniciar sesión",
+  weak_password: "La contraseña es demasiado débil: usa al menos 8 caracteres",
+  same_password: "La nueva contraseña debe ser distinta de la anterior",
+  over_email_send_rate_limit: "Demasiados intentos. Espera unos minutos y vuelve a probar",
+  over_request_rate_limit: "Demasiados intentos. Espera unos minutos y vuelve a probar",
+  session_not_found: "La sesión ha caducado. Vuelve a abrir el enlace o inicia sesión",
+  validation_failed: "Revisa los datos introducidos",
+};
+
+export function authMessage(err: unknown, fallback = "No se pudo completar la operación"): string {
+  console.error(err);
+  const code = (err as { code?: string } | null)?.code;
+  return (code && AUTH_MESSAGES[code]) || fallback;
+}

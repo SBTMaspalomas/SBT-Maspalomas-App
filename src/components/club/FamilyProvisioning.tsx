@@ -12,6 +12,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { userMessage } from "@/lib/errors";
+import { downloadCsv } from "@/lib/csvExport";
 import {
   Users2,
   KeyRound,
@@ -21,6 +23,7 @@ import {
   RefreshCw,
   Info,
   CheckCircle2,
+  Eraser,
 } from "lucide-react";
 
 interface TeamRow {
@@ -45,6 +48,7 @@ interface CredentialRow {
   child_name: string | null;
   used: boolean;
   created_at: string;
+  expires_at: string;
 }
 interface CreatedResult {
   playerId?: string;
@@ -61,6 +65,21 @@ async function copy(text: string, label = "Copiado") {
     toast.error("No se pudo copiar");
   }
 }
+
+/** Una cuenta a crear: uno o varios jugadores (hermanos) con un mismo tutor. */
+interface ParentRequest {
+  playerIds: string[];
+  childName: string;
+  familyId?: string;
+}
+
+/** Une nombres como «Ana, Luis y Marta». */
+function joinNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} y ${names[names.length - 1]}`;
+}
+
+const isExpired = (c: CredentialRow) => new Date(c.expires_at).getTime() < Date.now();
 
 /**
  * Provisión de cuentas de familias (padres/tutores) por el admin. Tras importar
@@ -80,24 +99,31 @@ export function FamilyProvisioning() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [generating, setGenerating] = useState(false);
   const [lastCreated, setLastCreated] = useState<CreatedResult[]>([]);
+  // Si está activo, los seleccionados que aún no tienen familia se tratan como
+  // hermanos: una sola cuenta de tutor para todos ellos.
+  const [groupAsSiblings, setGroupAsSiblings] = useState(false);
+  const [purging, setPurging] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [{ data: t }, { data: p }, { data: f }, { data: pt }, { data: c }] = await Promise.all([
+    const results = await Promise.all([
       supabase.from("teams").select("id, name, category").order("name"),
       supabase.from("players").select("id, full_name, team_id, family_id"),
       supabase.from("families_meta").select("id, head_profile_id"),
       supabase.from("player_teams").select("player_id, team_id"),
       supabase
         .from("provisioned_credentials")
-        .select("id, username, temp_password, child_name, used, created_at")
+        .select("id, username, temp_password, child_name, used, created_at, expires_at")
         .order("created_at", { ascending: false }),
     ]);
-    setTeams((t ?? []) as TeamRow[]);
-    setPlayers((p ?? []) as PlayerRow[]);
-    setFamilies((f ?? []) as FamilyRow[]);
-    setPlayerTeams((pt ?? []) as { player_id: string; team_id: string }[]);
-    setCreds((c ?? []) as CredentialRow[]);
+    const [tRes, pRes, fRes, ptRes, cRes] = results;
+    const loadErr = results.find((r) => r.error)?.error;
+    if (loadErr) toast.error(userMessage(loadErr, "No se pudieron cargar los datos"));
+    setTeams((tRes.data ?? []) as TeamRow[]);
+    setPlayers((pRes.data ?? []) as PlayerRow[]);
+    setFamilies((fRes.data ?? []) as FamilyRow[]);
+    setPlayerTeams((ptRes.data ?? []) as { player_id: string; team_id: string }[]);
+    setCreds((cRes.data ?? []) as CredentialRow[]);
     setLoading(false);
   }, []);
 
@@ -150,12 +176,39 @@ export function FamilyProvisioning() {
     setSelected(new Set());
   }, [teamId]);
 
+  // Agrupa la selección en cuentas: los jugadores que ya comparten familia van
+  // juntos siempre; los que no tienen familia van juntos solo si se marca
+  // «son hermanos», y si no, uno por cuenta.
+  const buildRequests = (chosen: PlayerRow[]): ParentRequest[] => {
+    const byFamily = new Map<string, PlayerRow[]>();
+    const loose: PlayerRow[] = [];
+    chosen.forEach((p) => {
+      if (p.family_id) byFamily.set(p.family_id, [...(byFamily.get(p.family_id) ?? []), p]);
+      else loose.push(p);
+    });
+    const reqs: ParentRequest[] = Array.from(byFamily.entries()).map(([familyId, ps]) => ({
+      playerIds: ps.map((p) => p.id),
+      childName: joinNames(ps.map((p) => p.full_name)),
+      familyId,
+    }));
+    if (groupAsSiblings && loose.length > 0) {
+      reqs.push({
+        playerIds: loose.map((p) => p.id),
+        childName: joinNames(loose.map((p) => p.full_name)),
+      });
+    } else {
+      loose.forEach((p) => reqs.push({ playerIds: [p.id], childName: p.full_name }));
+    }
+    return reqs;
+  };
+
   const generate = async () => {
     const chosen = eligible.filter((p) => selected.has(p.id));
     if (chosen.length === 0) {
       toast.error("Selecciona al menos un jugador");
       return;
     }
+    const requests = buildRequests(chosen);
     setGenerating(true);
     setLastCreated([]);
     try {
@@ -163,53 +216,61 @@ export function FamilyProvisioning() {
         created: CreatedResult[];
         failed: { childName?: string; error: string }[];
       }>("admin-provision-parents", {
-        body: {
-          parents: chosen.map((p) => ({
-            playerId: p.id,
-            childName: p.full_name,
-            // Reutiliza la familia existente si el jugador ya está vinculado a una
-            // (sin adulto responsable), en vez de crear una nueva.
-            familyId: p.family_id ?? undefined,
-          })),
-        },
+        // Si el jugador ya está en una familia (sin adulto responsable), se
+        // reutiliza esa familia en vez de crear otra.
+        body: { parents: requests },
       });
       if (error) throw error;
       const created = data?.created ?? [];
       const failed = data?.failed ?? [];
       setLastCreated(created);
       if (created.length > 0) toast.success(`${created.length} cuenta(s) creada(s)`);
-      if (failed.length > 0) toast.error(`${failed.length} fallaron`);
+      if (failed.length > 0)
+        toast.error(
+          `${failed.length} no se pudieron crear: ${failed
+            .map((f) => `${f.childName ?? "?"} (${f.error})`)
+            .join("; ")}`,
+          { duration: 10000 },
+        );
       setSelected(new Set());
       await load();
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Error desconocido";
-      toast.error(`No se pudieron crear las cuentas: ${msg}`);
+      toast.error(userMessage(e, "No se pudieron crear las cuentas"));
     } finally {
       setGenerating(false);
     }
   };
 
-  const pending = creds.filter((c) => c.temp_password);
+  // Pendientes de entrega: con contraseña, sin usar y sin caducar.
+  const pending = creds.filter((c) => c.temp_password && !c.used && !isExpired(c));
+  const expiredWithPassword = creds.filter((c) => c.temp_password && isExpired(c)).length;
 
   const exportCsv = () => {
     if (pending.length === 0) {
       toast.error("No hay credenciales pendientes que exportar");
       return;
     }
-    const header = "jugador,usuario,contrasena_temporal\n";
-    const body = pending
-      .map((c) => {
-        const child = (c.child_name ?? "").replace(/"/g, '""');
-        return `"${child}",${c.username},${c.temp_password}`;
-      })
-      .join("\n");
-    const blob = new Blob([header + body], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "credenciales_familias.csv";
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv(
+      "credenciales_familias.csv",
+      ["Jugador(es)", "Usuario", "Contraseña temporal", "Caduca"],
+      pending.map((c) => [
+        c.child_name ?? "",
+        c.username,
+        c.temp_password,
+        new Date(c.expires_at).toLocaleDateString("es-ES"),
+      ]),
+    );
+  };
+
+  // Borra las contraseñas temporales caducadas (la cuenta sigue existiendo; el
+  // tutor tendrá que pedir que se le restablezca la contraseña).
+  const purgeExpired = async () => {
+    setPurging(true);
+    const { data, error } = await supabase.rpc("purge_expired_credentials");
+    setPurging(false);
+    if (error) return toast.error(userMessage(error, "No se pudieron borrar las caducadas"));
+    toast.success(`${data ?? 0} contraseña(s) caducada(s) borrada(s)`);
+    load();
   };
 
   const copyAll = () => {
@@ -263,11 +324,20 @@ export function FamilyProvisioning() {
               </div>
             ) : (
               <>
-                <div className="flex items-center justify-between">
-                  <label className="flex items-center gap-2 text-sm font-medium">
-                    <Checkbox checked={allSelected} onCheckedChange={toggleAll} />
-                    Seleccionar todos ({eligible.length})
-                  </label>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-1">
+                    <label className="flex items-center gap-2 text-sm font-medium">
+                      <Checkbox checked={allSelected} onCheckedChange={toggleAll} />
+                      Seleccionar todos ({eligible.length})
+                    </label>
+                    <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Checkbox
+                        checked={groupAsSiblings}
+                        onCheckedChange={(v) => setGroupAsSiblings(v === true)}
+                      />
+                      Los seleccionados «Sin familia» son hermanos (una sola cuenta)
+                    </label>
+                  </div>
                   <Button onClick={generate} disabled={generating || selected.size === 0}>
                     {generating ? (
                       <>
@@ -275,7 +345,10 @@ export function FamilyProvisioning() {
                       </>
                     ) : (
                       <>
-                        <KeyRound className="mr-2 h-4 w-4" /> Generar {selected.size || ""}{" "}
+                        <KeyRound className="mr-2 h-4 w-4" /> Generar{" "}
+                        {selected.size > 0
+                          ? buildRequests(eligible.filter((p) => selected.has(p.id))).length
+                          : ""}{" "}
                         cuenta(s)
                       </>
                     )}
@@ -373,11 +446,21 @@ export function FamilyProvisioning() {
             <Button variant="outline" size="sm" onClick={exportCsv} disabled={pending.length === 0}>
               <Download className="mr-2 h-4 w-4" /> Exportar CSV
             </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={purgeExpired}
+              disabled={purging || expiredWithPassword === 0}
+              title="Borra las contraseñas temporales que ya han caducado"
+            >
+              <Eraser className="mr-2 h-4 w-4" /> Borrar caducadas ({expiredWithPassword})
+            </Button>
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
           La contraseña temporal desaparece automáticamente en cuanto el tutor la cambia en su
-          primer acceso. Entrégalas cuanto antes y no las conserves fuera de aquí.
+          primer acceso, y caduca a los 14 días si no se usa. Entrégalas cuanto antes y no las
+          conserves fuera de aquí.
         </p>
 
         {creds.length === 0 ? (
@@ -391,40 +474,50 @@ export function FamilyProvisioning() {
                   <th className="p-2 font-medium">Usuario</th>
                   <th className="p-2 font-medium">Contraseña temporal</th>
                   <th className="p-2 font-medium">Estado</th>
+                  <th className="p-2 font-medium">Caduca</th>
                   <th className="p-2 font-medium"></th>
                 </tr>
               </thead>
               <tbody>
-                {creds.map((c) => (
-                  <tr
-                    key={c.id}
-                    className={`border-t border-border/50 ${c.used ? "opacity-50" : ""}`}
-                  >
-                    <td className="p-2">{c.child_name ?? "—"}</td>
-                    <td className="p-2 font-mono">{c.username}</td>
-                    <td className="p-2 font-mono">{c.temp_password ?? "••••••"}</td>
-                    <td className="p-2">
-                      {c.used ? (
-                        <span className="text-muted-foreground">Usada</span>
-                      ) : (
-                        <span className="text-warning">Pendiente</span>
-                      )}
-                    </td>
-                    <td className="p-2 text-right">
-                      {c.temp_password && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() =>
-                            copy(`usuario: ${c.username}\ncontraseña: ${c.temp_password}`)
-                          }
-                        >
-                          <Copy className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                {creds.map((c) => {
+                  const expired = isExpired(c);
+                  const showPassword = !!c.temp_password && !c.used && !expired;
+                  return (
+                    <tr
+                      key={c.id}
+                      className={`border-t border-border/50 ${c.used || expired ? "opacity-50" : ""}`}
+                    >
+                      <td className="p-2">{c.child_name ?? "—"}</td>
+                      <td className="p-2 font-mono">{c.username}</td>
+                      <td className="p-2 font-mono">{showPassword ? c.temp_password : "••••••"}</td>
+                      <td className="p-2">
+                        {c.used ? (
+                          <span className="text-muted-foreground">Usada</span>
+                        ) : expired ? (
+                          <span className="text-destructive">Caducada</span>
+                        ) : (
+                          <span className="text-warning">Pendiente</span>
+                        )}
+                      </td>
+                      <td className="p-2 text-xs text-muted-foreground">
+                        {c.used ? "—" : new Date(c.expires_at).toLocaleDateString("es-ES")}
+                      </td>
+                      <td className="p-2 text-right">
+                        {showPassword && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() =>
+                              copy(`usuario: ${c.username}\ncontraseña: ${c.temp_password}`)
+                            }
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
