@@ -2,7 +2,9 @@
 
 > Documento técnico-funcional que describe **todo lo implementado** en la aplicación de gestión del club de baloncesto **SBT Maspalomas** ("El Baloncesto en el Sur · Gran Canaria").
 >
-> Última revisión del código: **2026-07-23** (rama `claude/admin-dynamic-logo-dfdx41`). Incorpora el **logo del club dinámico y editable por el administrador**: pantalla «Configuración» (`LogoSettings.tsx`) donde el admin sube un fichero **PNG/JPG/GIF** al bucket público `branding`, cuya URL se guarda en la tabla clave/valor `app_settings` (`logo_url`) y se lee con el hook `useLogoUrl` en el login (anónimo) y la cabecera, sustituyendo el logo hardcodeado (§3, §7.21). Incorpora también el **acceso por nombre de usuario** además de por email (cuentas provisionadas por el club con email sintético `@sbtmaspalomas.local`; `src/lib/username.ts`, §5.4), la **provisión masiva de cuentas de familias** por el administrador (pantalla «Cuentas de familias»: genera usuario + contraseña temporal por jugador vía la Edge Function `admin-provision-parents`, las guarda en `provisioned_credentials` y permite copiarlas/exportarlas; `FamilyProvisioning.tsx`, §7.20), el **cambio de contraseña obligatorio en el primer acceso** de esas cuentas (`/set-password`, flag `must_change_password`; §5.5) y la **Cartelera del Club real** (tablón de anuncios con fijado y tiempo real sobre la tabla `announcements`, sustituyendo el placeholder anterior; `NewsBoard.tsx`, §7.13). Incorpora el **alta manual y la importación de jugadores** por el administrador (pantalla «Fichas jugadores»): alta manual, importación CSV con indicador de estructura y plantilla descargable, y vinculación masiva de fotos desde un ZIP donde el nombre de cada archivo es el identificador del jugador (`PlayerImport.tsx`, `src/lib/playersCsv.ts`, `src/lib/zip.ts`; §7.16-ter). Incorpora los chats por rol (Admin/Entrenadores/Staff) y su gestión por el administrador, los tipos de usuario adulto en el registro (Responsable/Senior/Entrenador/Staff), el soporte multi-equipo (`player_teams`), las cuotas editables y el **saneamiento de la Fase 0**. Añade las **Fases 2-5** del roadmap: convocatorias completas (mínimo federativo, roster con estado en vivo y "doblar" jugadores), **asistencia persistida en Supabase**, **Ficha Federativa PDF** integrada en el semáforo del validador, y **dorsales blindados por equipo + tallas de equipación** condicionales al nivel del equipo. Incorpora también la **documentación por jugador gestionada por el administrador**: ficha federativa cumplimentada, foto y documento de identidad subidos por el admin al bucket `player-docs`, y los campos de **tipo y número de documento** en `players` (pantalla «Fichas jugadores»). Incorpora además la **Fase 1 · Calendario/Partidos** (Módulo 6): tabla `matches` con RLS, creación manual de partidos (admin/coach), importación de Excel deshabilitada, y visualización real de jornada/calendario para todos los roles.
+> Última revisión del código: **2026-12-07** (rama `claude/magical-tesla-ndktb8`). Esta revisión adapta **todo el código a la base de datos final** descrita en [`PLAN_TECNICO.md`](./PLAN_TECNICO.md) (migraciones M1–M6, guardadas sin aplicar en [`supabase/pendientes/`](./supabase/pendientes/README.md)): registro en una sola transacción (RPC `complete_registration`) con validación de DNI/NIE y edad, solicitudes de rol y de equipo que confirma el admin («Solicitudes», §7.23), PIN de adultos cifrado con bloqueo y reseteo (§5.3), «Mi documentación» (§7.22), emisión de cuotas por temporada y pago único (§7.3), datos de pago del club (§7.21), convocatorias con doblado por RPC y vínculo con partido (§7.7), alta de hermanos en una sola cuenta (§7.20), eliminación del *store* de demostración (§8.1), cabeceras de seguridad, pruebas automáticas y CI (§11). **Esta rama no debe pasar a `main` hasta aplicar M1–M5** (§8.9). Las decisiones y sus alternativas, en lenguaje no técnico, están en [`GUIA_DECISIONES.md`](./GUIA_DECISIONES.md).
+>
+> Revisión anterior: **2026-07-23** (rama `claude/admin-dynamic-logo-dfdx41`). Incorpora el **logo del club dinámico y editable por el administrador**: pantalla «Configuración» (`LogoSettings.tsx`) donde el admin sube un fichero **PNG/JPG/GIF** al bucket público `branding`, cuya URL se guarda en la tabla clave/valor `app_settings` (`logo_url`) y se lee con el hook `useLogoUrl` en el login (anónimo) y la cabecera, sustituyendo el logo hardcodeado (§3, §7.21). Incorpora también el **acceso por nombre de usuario** además de por email (cuentas provisionadas por el club con email sintético `@sbtmaspalomas.local`; `src/lib/username.ts`, §5.4), la **provisión masiva de cuentas de familias** por el administrador (pantalla «Cuentas de familias»: genera usuario + contraseña temporal por jugador vía la Edge Function `admin-provision-parents`, las guarda en `provisioned_credentials` y permite copiarlas/exportarlas; `FamilyProvisioning.tsx`, §7.20), el **cambio de contraseña obligatorio en el primer acceso** de esas cuentas (`/set-password`, flag `must_change_password`; §5.5) y la **Cartelera del Club real** (tablón de anuncios con fijado y tiempo real sobre la tabla `announcements`, sustituyendo el placeholder anterior; `NewsBoard.tsx`, §7.13). Incorpora el **alta manual y la importación de jugadores** por el administrador (pantalla «Fichas jugadores»): alta manual, importación CSV con indicador de estructura y plantilla descargable, y vinculación masiva de fotos desde un ZIP donde el nombre de cada archivo es el identificador del jugador (`PlayerImport.tsx`, `src/lib/playersCsv.ts`, `src/lib/zip.ts`; §7.16-ter). Incorpora los chats por rol (Admin/Entrenadores/Staff) y su gestión por el administrador, los tipos de usuario adulto en el registro (Responsable/Senior/Entrenador/Staff), el soporte multi-equipo (`player_teams`), las cuotas editables y el **saneamiento de la Fase 0**. Añade las **Fases 2-5** del roadmap: convocatorias completas (mínimo federativo, roster con estado en vivo y "doblar" jugadores), **asistencia persistida en Supabase**, **Ficha Federativa PDF** integrada en el semáforo del validador, y **dorsales blindados por equipo + tallas de equipación** condicionales al nivel del equipo. Incorpora también la **documentación por jugador gestionada por el administrador**: ficha federativa cumplimentada, foto y documento de identidad subidos por el admin al bucket `player-docs`, y los campos de **tipo y número de documento** en `players` (pantalla «Fichas jugadores»). Incorpora además la **Fase 1 · Calendario/Partidos** (Módulo 6): tabla `matches` con RLS, creación manual de partidos (admin/coach), importación de Excel deshabilitada, y visualización real de jornada/calendario para todos los roles.
 >
 > El plan de lo que **falta** por construir frente al plan de inicio del proyecto vive en un documento aparte, [`ROADMAP.md`](./ROADMAP.md).
 
@@ -33,7 +35,7 @@ La aplicación usa un modelo de **roles** con vistas y permisos diferenciados, y
 | Estilos | **Tailwind CSS 4** (`@tailwindcss/vite`) + `tw-animate-css` |
 | Componentes UI | **shadcn/ui** (estilo *new-york*), primitivas **Radix UI**, iconos **lucide-react** |
 | Estado servidor | **@tanstack/react-query** |
-| Estado cliente (demo) | Store propio con `useSyncExternalStore` + `localStorage` (`src/lib/clubStore.ts`) |
+| Pruebas | Vitest (`bun run test`) y CI en GitHub Actions |
 | Backend / BaaS | **Supabase** (PostgreSQL, Auth, Storage, Realtime) |
 | Auth OAuth | **Google** vía `@lovable.dev/cloud-auth-js` |
 | Validación | **zod**, **react-hook-form**, `@hookform/resolvers` |
@@ -88,37 +90,34 @@ Enrutado basado en ficheros (TanStack Router). Árbol generado en `src/routeTree
 
 ### 5.1 Roles (`app_role` enum)
 
-`admin` · `coach` · `parent` · `player` · `family` · `senior` · `staff`
+`admin` · `coach` · `family` · `senior` · `staff` (más `parent` y `player`, valores históricos del enum que **ya no se asignan** y que la app ignora).
 
-Los valores `senior` y `staff` se añadieron en migración propia (`20260720100000_add_senior_staff_roles.sql`, con `ADD VALUE IF NOT EXISTS`). En la práctica la tabla `user_roles` solo admite cinco de ellos por `CHECK`: **`admin`, `coach`, `family`, `senior`, `staff`** (`parent`/`player` existen en el enum como legado pero no se asignan hoy).
+La lista única de roles, sus etiquetas, la prioridad y los roles que deben registrarse viven en `src/lib/roles.ts` (`Role`, `ROLES`, `ROLE_LABELS`, `primaryRole`, `knownRoles`, `ROLES_REQUIRING_REGISTRATION`).
 
-- **`family`** — Adulto responsable de uno o varios menores (rol del registro público por defecto).
-- **`senior`** — Jugador adulto (+18) que se registra a sí mismo; crea su propia ficha en `players` (`players.user_id`).
-- **`coach`** — Entrenador (equipos vía `coach_teams`).
-- **`staff`** — Otras funciones del club (delegados, directiva…).
-- **`admin`** — Administración del club.
-
-Las cuentas de **admin** y **coach** las gestiona el club; el resto se autoasignan en el registro. Hay bootstrap automático a `admin` para los emails `admin@club.com` / `admin@club.es` (trigger `handle_new_user`).
+- **`family`** — Adulto responsable de uno o varios menores. **Toda alta nueva** recibe este rol (trigger `handle_new_user`, M4: ya no hay *bootstrap* de admin por email).
+- **`senior`** — Jugador adulto (+18) con ficha propia en `players` (`players.user_id`).
+- **`coach`** — Entrenador (equipos vía `coach_teams`). **Solo lo concede el admin**, a petición (§7.23) o desde «Miembros».
+- **`staff`** — Otras funciones del club. Igual que `coach`: se solicita y lo concede el admin.
+- **`admin`** — Administración del club. El primer admin se asigna a mano en SQL (PLAN_TECNICO 5.9). La base de datos impide quitarse a uno mismo el rol admin y quitar el último admin (trigger `user_roles_protect_admin`, M4); `RoleManager` lo comprueba también en pantalla.
 
 ### 5.2 `AuthProvider` (`src/lib/auth-context.tsx`)
 
-Contexto central que expone: `session`, `user`, `role` (rol principal), `roles` (todos los roles del usuario), `fullName`, `family`, `activeProfile`, `selfPlayerId` (ficha propia del jugador Senior) y `loading`; y las acciones `selectAdult(pin)`, `selectChild(id)`, `clearProfile()`, `signOut()`.
+Expone: `session`, `user`, `role` (principal), `roles`, `fullName`, `family`, `activeProfile`, `selfPlayerId`, `coachTeamIds`, `mustChangePassword` y `loading`; y las acciones `selectAdult(pin): Promise<PinCheck>`, `setAdultPin(newPin, currentPin?)`, `selectChild(id)`, `clearProfile()`, `reloadAll()`, `reloadFamily()` y `signOut()`.
 
-Al iniciar sesión:
-1. `loadRoleAndProfile()` — lee `user_roles`, `profiles` y `coach_teams` en paralelo. Un usuario puede tener **varios roles**; el rol principal se elige por prioridad: **admin > coach > family > senior > staff > parent > player** (el *responsable* manda sobre *senior*/*staff* cuando coexisten, para que un adulto que además juega entre por el flujo de familia).
-2. Si el rol es `family`, `loadFamily()` carga `families_meta` (código de referencia, PIN) y los `players` (hijos/as) vinculados.
-3. Si entre sus roles está `senior`, resuelve su **ficha de jugador propia** (`players.user_id = auth.uid()`) y la expone como `selfPlayerId` para cuotas, equipos y convocatorias.
-4. Puente al *demo store*: mapea el rol real a un usuario demo para que las vistas heredadas sigan funcionando (`senior`→jugador, `staff`→coach demo).
+Al iniciar sesión, `loadUser()` carga en paralelo `user_roles`, `profiles` y `coach_teams`; después la familia (`families_meta` + `players` de la familia) y, si tiene rol `senior`, su ficha propia. Prioridad del rol principal: **admin > coach > family > senior > staff**. Perfil inicial: una familia **con hijos** ve el selector de perfiles; cualquier otro usuario entra directamente como adulto. Ya **no existe el puente al store de demostración** ni el PIN fijo.
 
-### 5.3 Perfiles de familia (estilo Netflix)
+### 5.3 Perfiles de familia y PIN de adultos
 
-Las cuentas `family` **no** entran directamente al panel: primero eligen un **perfil**:
-- **Adultos Responsables** → protegido por **PIN de 4 dígitos** (`adult_pin` de la familia, con fallback demo `1234`).
-- **Un perfil por cada hijo/a** → se comporta como rol `player` (vista `PlayerView`).
+Las familias con hijos eligen perfil al entrar (`FamilySelector`, §7.10):
+- **Adultos Responsables** → PIN de 4 dígitos (`PinPad.tsx`). Se comprueba en el servidor con la RPC `verify_adult_pin`, que devuelve `ok | not_set | invalid | locked`. El PIN se guarda **cifrado (bcrypt)** en la tabla `family_pins`, no legible desde el cliente (M5). Tras **5 fallos** se bloquea **5 minutos**.
+- Si la familia aún no tiene PIN (`not_set`), se le pide **crearlo** (dos veces) con `set_adult_pin`. Se cambia desde Inicio (`ChangePinCard.tsx`, pide el actual). El admin lo restablece desde «Miembros» (`reset_adult_pin`).
+- **Un perfil por hijo/a** → vista de jugador (`PlayerView`).
 
-`activeProfile` puede ser `{ kind: "adult" }` o `{ kind: "child", childId }`. El botón "Cambiar de perfil" limpia la selección.
+El PIN es una barrera de interfaz para el móvil compartido, no una medida de seguridad fuerte (decisión P7 en `GUIA_DECISIONES.md`).
 
 ### 5.4 Flujo de la pantalla `/auth`
+
+> **Actualización (2026-12-07):** los errores de acceso se muestran en español mediante `authMessage` (`src/lib/errors.ts`), sin el texto técnico de Supabase; «¿Olvidaste tu contraseña?» responde siempre lo mismo (salvo exceso de intentos) para no revelar qué correos existen. **`/reset-password`** solo permite cambiar la contraseña si se llega desde el enlace del correo (evento `PASSWORD_RECOVERY` o URL con `type=recovery`/`code`); si no, muestra «Enlace no válido». Pide la contraseña dos veces. La confirmación de email obligatoria se activa en el panel de Supabase (PLAN_TECNICO 5.9).
 
 - **Entrar**: el campo se etiqueta **"Email o usuario"** y admite ambos. `src/lib/username.ts` (`toLoginEmail`) detecta si el texto contiene `@`: si es un email lo usa tal cual; si es un **nombre de usuario** (cuentas provisionadas por el club, §7.20) reconstruye el email sintético `<usuario>@sbtmaspalomas.local` con el que autentica contra Supabase (`signInWithPassword`). Toggle de visibilidad de contraseña.
 - **Registrarse**: nombre completo + email + contraseña (mín. 8 caracteres). Auto-confirmación activa → sesión inmediata. El registro público siempre crea una cuenta de **Padre / Tutor** (rol `family`); las cuentas de admin y entrenador las gestiona el club.
@@ -135,46 +134,52 @@ Las cuentas creadas por el administrador para los padres/tutores (§7.20) nacen 
 
 `src/routes/_authenticated/index.tsx` orquesta toda la experiencia autenticada.
 
-### 6.1 Gate de registro federativo obligatorio
+### 6.1 Registro obligatorio
 
-Para roles `family` / `parent`, al entrar se consulta la tabla `registrations` (tipo `adult`). Si el usuario **no** tiene registro de adulto → se le fuerza a completar el **`RegistrationFlow`** antes de acceder a cualquier panel. Admins y coaches quedan exentos.
+Para los roles de `ROLES_REQUIRING_REGISTRATION` (**family, senior, staff**), al entrar se consulta si el usuario tiene un registro de adulto en `registrations`. Si no lo tiene, se muestra `RegistrationFlow` (§7.1) antes de cualquier panel; al terminar se llama a `reloadAll()`. Si la consulta falla, se muestra un aviso con botón **Reintentar** (ya no se deja pasar al panel por error). Admin y entrenador quedan exentos.
 
 ### 6.2 Navegación por rol
 
-Menú lateral filtrado según el rol efectivo (un perfil hijo se trata como `player`). El orden y las etiquetas provienen del array `NAV` de `src/routes/_authenticated/index.tsx`. Desde la vista de **Equipos** el admin accede además a la **asignación de jugadores a equipos** (fusionada dentro del panel de Equipos) y al **gestor de chats** (`ChatsManager`, §7.15). La entrada **"Mi zona"** (PlayerView independiente) está **oculta** de momento (`roles: []`); el perfil hijo sigue viendo `PlayerView` en su pantalla de Inicio.
+Menú definido en el array `NAV` de `src/routes/_authenticated/index.tsx`. «Hijo» es el perfil de un menor dentro de una cuenta familiar.
 
-| Vista (etiqueta del menú) | admin | coach | parent | player | family | senior | staff |
-|-------|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| Inicio | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| Cartelera | ✔ | ✔ | ✔ | | ✔ | ✔ | ✔ |
-| Partidos (MatchesManager) | ✔ | ✔ | ✔ | | ✔ | ✔ | ✔ |
-| Registro federativo | ✔ | | ✔ | | ✔ | | |
-| Ficha federativa | | | | | ✔ | ✔ | |
-| Miembros (RoleManager) | ✔ | | | | | | |
-| Cuentas de familias (FamilyProvisioning) | ✔ | | | | | | |
-| Fichas jugadores (PlayerDocuments) | ✔ | | | | | | |
-| Equipos (TeamsManager) | ✔ | | | | | | |
-| Convocatorias | ✔ | ✔ | | | | | |
-| Mis Convocatorias | | | | ✔ | | ✔ | |
-| Dorsales (DorsalManager) | ✔ | ✔ | | | | | |
-| Tallas / Equipación (EquipmentSizes) | | | | | ✔ | ✔ | |
-| Validación docs. | ✔ | | | | | | |
-| Cuotas y pagos | ✔ | | ✔ | | ✔ | ✔ | |
-| Control de asistencia | | ✔ | | | | | |
-| Chats | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| Configuración (LogoSettings) | ✔ | | | | | | |
+| Vista | admin | coach | family | senior | staff | hijo |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| Inicio | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| Cartelera | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| Partidos | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| Mi documentación (§7.22, incluye la ficha federativa) | | | ✔ | ✔ | ✔ | |
+| Miembros | ✔ | | | | | |
+| Solicitudes (§7.23) | ✔ | | | | | |
+| Cuentas de familias | ✔ | | | | | |
+| Fichas jugadores | ✔ | | | | | |
+| Equipos | ✔ | | | | | |
+| Convocatorias | ✔ | ✔ | | | | |
+| Mis convocatorias | | | | ✔ | | ✔ |
+| Dorsales | ✔ | ✔ | | | | |
+| Talla equipación | | | ✔ | ✔ | | |
+| Validación docs. | ✔ | | | | | |
+| Cuotas y pagos | ✔ | | ✔ | ✔ | | |
+| Control de asistencia | ✔ | ✔ | | | | |
+| Chats | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| Configuración (§7.21) | ✔ | | | | | |
+
+Se han retirado «Registro federativo» como entrada de menú (ahora es el paso obligatorio de §6.1), «Mi zona» y la entrada suelta «Ficha federativa» (integrada en «Mi documentación»).
 
 ### 6.3 Cabecera y `Home`
 
-- Cabecera con logo (dinámico, leído con `useLogoUrl`; §3, §7.21), nombre del club, ficha del usuario/perfil activo (iniciales o avatar), botones de **cambiar perfil**, **reiniciar datos demo** y **cerrar sesión**.
-- `Home` muestra bienvenida contextual por rol. Para admins, tarjetas de estadísticas (jugadores, aprobados, pendientes, pagos pendientes). Accesos rápidos ("Próximos partidos", "Chats", "Validar documentos", etc.).
-- El panel de **Adultos Responsables** muestra el identificador de la cuenta (`reference_code`).
+- Cabecera con logo dinámico, perfil activo, **cambiar de perfil** y **cerrar sesión**. Se ha quitado el botón «Reiniciar datos demo».
+- `Home` del admin con **recuentos reales** de Supabase (jugadores, registros pendientes, pagos pendientes/en revisión, próximos partidos), consultados con `count: "exact", head: true`.
+- Aviso si el usuario tiene una **solicitud de rol pendiente** (entrenador/staff).
+- Tarjeta **Cambiar PIN** para el perfil adulto de una familia (`ChangePinCard`).
+- El perfil de Adultos Responsables muestra el código de cuenta (`reference_code`).
 
 ---
 
 ## 7. Módulos funcionales
 
 ### 7.1 Registro federativo — `RegistrationFlow.tsx`
+
+> **Actualización (2026-12-07) — sustituye a lo descrito abajo donde difiera.** El asistente tiene 3 pasos. Valida el documento según su tipo (**DNI**/**NIE** con letra de control, **Pasaporte** de 5–20 caracteres; `src/lib/validation.ts`) y la edad (adulto ≥ 18, menor < 18, senior ≥ 18; `ageOn` en `src/lib/dates.ts`). «Entrenador» y «Staff» aparecen como **(solicitud)**: el usuario sigue como `family` y queda `registrations.requested_role` para que lo confirme el admin (§7.23). El equipo de cada hijo (y el del senior) es una **solicitud** (`requested_team_id`), no una asignación. Los hijos que el club ya dio de alta aparecen como «Ya registrado» y se envían como `existing_player_id`. Los ficheros se suben a `player-docs/<uid>/registro/…` y se guarda la **ruta**, no una URL pública; la firma se sube como PNG. Todo el alta (perfil, familia, registros, jugadores, roles y código de cuenta) se hace en **una sola llamada** a la RPC `complete_registration(_payload)` (M5), que es transaccional: si algo falla no queda nada a medias. Ya no se usa `set_self_registration_role`.
 
 Asistente multi-paso con firma digital y subida de documentación:
 
@@ -212,6 +217,8 @@ Consola de revisión de todos los `registrations`:
 - Muestra el estado de las autorizaciones firmadas.
 
 ### 7.3 Gestión de pagos — `Payments.tsx`
+
+> **Actualización (2026-12-07) — sustituye a lo descrito abajo donde difiera.** `payments` añade `season`, `fee_type`, `installment_no` (0 = pago único, 1–3 = plazos) y `due_date` (M5). **Admin:** editor de tarifas (`fee_schedules`), **«Emitir cuotas de temporada»** (RPC `emit_season_fees(_season, _due_dates[3], _player_ids)`, plazos con fecha calculada con `deadlineToDate`), filtros por temporada, estado (incluido «Justificante en revisión»), equipo y búsqueda, **exportación CSV** (`src/lib/csvExport.ts`) y diálogo de detalle. **Familia/senior:** tarjeta **«Cómo pagar»** con IBAN (botón copiar), Bizum, concepto y titular de `app_settings` (§7.21), pagos agrupados por jugador y temporada, subida de justificante a `player-docs/<uid>/payments/<id>/…` mientras el pago no esté pagado (al resubir vuelve a revisión) y botón **«Cambiar a pago único»** antes del primer vencimiento (RPC `choose_single_payment`).
 
 Dos vistas según rol:
 
@@ -253,6 +260,8 @@ CRUD de equipos (`teams`): crear, editar y eliminar (nombre + categoría). Cada 
 
 ### 7.6 Gestión de miembros y roles — `RoleManager.tsx` (solo admin)
 
+> **Actualización (2026-12-07).** Usa `src/lib/roles.ts`. Impide en pantalla quitarse a uno mismo el rol admin o quitar el último admin (la base de datos lo impide también). Botón **«Restablecer PIN»** de una familia (RPC `reset_adult_pin`). Errores con `userMessage`; la asignación de equipos a entrenadores comprueba errores.
+
 Panel de administración de usuarios registrados:
 - Carga combinada de `profiles`, `user_roles`, `coach_teams`, `teams`, `players` y `families_meta`.
 - Búsqueda por nombre/email y **filtro por rol**.
@@ -262,6 +271,8 @@ Panel de administración de usuarios registrados:
 
 ### 7.7 Convocatorias — `ConvocatoriesManager.tsx` (admin/coach) y `ConvocatoriesPlayer.tsx` (player)
 
+> **Actualización (2026-12-07).** **Manager:** la lista para **doblar** sale de la RPC `list_players_for_doubling(_convocatoria_id)` (muestra el equipo de cada jugador), porque tras M6 el entrenador solo lee los jugadores de sus equipos. Al crear una convocatoria de **partido** se puede vincular a un partido programado del equipo (`convocatorias.match_id`, M3), lo que rellena fecha, hora y lugar; la tarjeta muestra el rival. El roster se calcula por `players.team_id` y `player_teams` (ya sin coincidencias por nombre). **Jugador:** la respuesta se guarda con *upsert* (`convocatoria_id, player_id`), se puede **cambiar** («Cambiar respuesta») y el motivo es obligatorio si se marca un problema; muestra el partido vinculado.
+
 **Manager**: creación de convocatorias (`convocatorias`) de tipo **entrenamiento** o **partido**, con equipo, fecha, hora, lugar, notas y **mínimo de jugadores exigido en acta** (`min_players`, opcional). Cada tarjeta muestra el **roster** (jugadores del equipo, resuelto por `players.team_id` y `player_teams`) con el **contador de confirmados** `X / mínimo`, que se pinta en **rojo** cuando no se alcanza el mínimo federativo. Un diálogo de **detalle** lista jugador a jugador su estado (confirmado / problema / pendiente) y permite:
 - **"Doblar"** jugadores de otras categorías autorizados a jugar con el equipo (se guardan en `convocatoria_extra_players`; aparecen en el roster con la etiqueta *Doblado* y pueden retirarse).
 - **Refresco en vivo** de respuestas y doblados mediante **Supabase Realtime** (canal suscrito a `convocatoria_responses` y `convocatoria_extra_players` filtrados por la convocatoria abierta).
@@ -270,7 +281,9 @@ Panel de administración de usuarios registrados:
 
 Los identificadores se integran con el contexto de auth: `convocatorias.created_by` toma `user.id` del `useAuth`, y `convocatoria_responses.player_id` el jugador del perfil activo (el `childId` del perfil hijo o el `selfPlayerId` del jugador Senior).
 
-### 7.8 Control de asistencia — `Attendance.tsx` (solo coach)
+### 7.8 Control de asistencia — `Attendance.tsx` (admin/coach)
+
+> **Actualización (2026-12-07).** Disponible para **admin** (todos los equipos) y **coach** (sus equipos, `coachTeamIds` del contexto). Los jugadores del equipo incluyen los de `player_teams`. «Hoy» es la fecha **local** (`todayLocalISO`), no UTC. Errores de carga y guardado notificados.
 
 - Selector de equipo (los equipos vienen de `coach_teams`; el admin ve todos) y selector de fecha (no permite fechas futuras).
 - Por jugador del equipo: marcar **Asiste / Retraso / Falta**. En caso de falta, motivo **justificada / injustificada**.
@@ -278,6 +291,8 @@ Los identificadores se integran con el contexto de auth: `convocatorias.created_
 - **Persistencia en Supabase** (tabla `attendance`): la marca se guarda con **upsert** por `(player_id, team_id, date)` de forma optimista (con reversión si falla) y firma `recorded_by = auth.uid()`. Al cambiar de equipo se recarga su histórico completo, sobre el que se calcula el resumen mensual.
 
 ### 7.9 Vista de jugador/familia — `PlayerView.tsx`
+
+> **Actualización (2026-12-07) — sustituye a la tabla de abajo.** Solo quedan las pestañas **Jornada**, **Calendario** y **Tablón**. El Tablón lee la tabla real `announcements`. Se han retirado Clasificación (`standings`), Eventos (`club_events`), Galería y Stats (decisión P8). Los equipos se resuelven por `players.team_id` y `player_teams`.
 
 Panel del jugador (o del perfil hijo seleccionado vía prop `childId`). La cabecera muestra el nombre del jugador/a y el **nombre legible de su(s) equipo(s)** — resuelto cruzando `players.team_id` y la tabla puente `player_teams` contra `teams` (`nombre (categoría)`), de modo que nunca se pinta el UUID en crudo. A continuación, seis pestañas cuyo **origen de datos difiere** (importante, porque no todo sale de Supabase):
 
@@ -300,6 +315,8 @@ Detalle de cada fuente:
 
 ### 7.10 Selector de familia — `FamilySelector.tsx`
 
+> **Actualización (2026-12-07).** Modos *elegir perfil*, *introducir PIN* y *crear PIN* (§5.3). Equipos de los hijos por id (sin coincidencias por nombre). La agenda muestra solo partidos programados desde hoy.
+
 - Pantalla "¿Quién está viendo?" con el código de cuenta.
 - Tile de **Adultos Responsables** (abre teclado de **PIN OTP** de 4 dígitos).
 - Un tile por hijo/a, con avatar personalizable (`AvatarUpload`), equipo y edad calculada.
@@ -310,6 +327,8 @@ Detalle de cada fuente:
 Subida de avatar para jugadores o perfiles: validación de tipo (JPG/PNG/WebP) y tamaño (máx. 2 MB), previsualización, subida a Storage `player-docs/avatars/...` y actualización de `players.avatar_url` o `profiles.avatar_url`.
 
 ### 7.12 Chats — `Chats.tsx`
+
+> **Actualización (2026-12-07).** Canales por perfil: **coach** — chat de sus equipos (salvo U12) y de las familias; **adulto de familia** — chat privado con el club, canales de familia, **chat de equipo de sus hijos** (salvo U12; decisión P4) y difusión en solo lectura; **hijo** — chat de sus equipos (salvo U12); **senior** — chat de sus equipos (salvo U12) y difusión; **staff** — difusión. Equipos del entrenador desde `coachTeamIds`; equipos de cada jugador desde `players.team_id` + `player_teams`. Se eliminó la rama del rol `player`. Errores al enviar notificados.
 
 Mensajería en **tiempo real** (Supabase Realtime) con estos tipos de canal:
 
@@ -332,17 +351,19 @@ Reglas de acceso reforzadas en base de datos (RLS + función `user_can_access_te
 
 ### 7.13 Cartelera / Tablón — `NewsBoard.tsx` (todos los roles)
 
+> **Actualización (2026-12-07).** El nombre del autor se guarda en el propio anuncio (`announcements.author_name`, rellenado por un trigger en M4), así que cualquier usuario lo ve sin leer `profiles`. Pueden publicar quienes tengan rol admin o coach (aunque no sea su rol principal).
+
 Tablón general del club, ya **funcional** sobre la tabla real `announcements` (sustituye al antiguo placeholder). Es la vista **"Cartelera"** del menú:
 
 - **Lectura (todos los roles autenticados)**: lista de anuncios ordenada por **fijados primero** y luego por fecha (más reciente arriba). Cada anuncio muestra título, cuerpo, autor (nombre del admin/coach o "Equipo del club") y fecha/hora local. Los anuncios **fijados** se resaltan con el color corporativo y un icono de chincheta.
 - **Gestión (solo admin y coach)**: bloque **"Publicar anuncio"** con título (obligatorio) y cuerpo; por cada anuncio, botones para **fijar/desfijar arriba** (`pinned`) y **eliminar**. El autor se firma con el `uid` de quien publica.
 - **Tiempo real**: la cartelera se refresca en vivo (Supabase Realtime sobre `announcements`) cuando cualquier admin/coach publica, edita o borra.
 
-> `Board.tsx` (componente heredado sobre el *demo store*, con jornada/PDFs) permanece en el repo pero **no está enlazado** en la navegación; la cartelera activa es `NewsBoard.tsx`. La pestaña **"Tablón"** dentro de `PlayerView` (§7.9) es independiente y sigue leyendo de `club_events` vía el store demo.
+> La pestaña **"Tablón"** de `PlayerView` (§7.9) lee también la tabla `announcements`.
 
-### 7.14 `PlayersList.tsx`
+### 7.14 `PlayersList.tsx` *(eliminado)*
 
-Listado de jugadores con estadísticas de estado documental y búsqueda. Opera sobre el *demo store*; no está enlazado en la navegación actual.
+Ya no existe; el listado de jugadores está en «Fichas jugadores» (§7.16-bis).
 
 ### 7.15 Gestión de chats — `ChatsManager.tsx` (solo admin)
 
@@ -408,6 +429,8 @@ Los datos se leen con el hook **`useMatches(teamIds?)`** (`src/hooks/use-matches
 
 ### 7.20 Cuentas de familias — `FamilyProvisioning.tsx` (solo admin)
 
+> **Actualización (2026-12-07).** Se puede crear **una sola cuenta para varios hermanos**: los seleccionados que ya comparten familia se agrupan siempre, y los que no tienen familia se agrupan si se marca «son hermanos». La Edge Function acepta `playerIds[]`, rechaza familias que ya tienen adulto responsable, **deshace** usuario y familia si algo falla y limita el CORS con el secreto `ALLOWED_ORIGIN` (§8.8). Las credenciales muestran su **caducidad** (`expires_at`, 14 días), ocultan la contraseña si ha caducado o se ha usado, y hay un botón **«Borrar caducadas»** (RPC `purge_expired_credentials`). El CSV se genera con `downloadCsv`.
+
 Pantalla **"Cuentas de familias"** (nav admin, icono llave) que permite al administrador **crear cuentas de acceso para los padres/tutores sin depender del registro público**. Es el paso natural tras importar los jugadores por CSV (§7.16-ter): el club da de alta a los jugadores y luego genera credenciales para sus familias.
 
 - **Generación por equipo**: el admin elige un equipo y ve la lista de sus jugadores **que aún no tienen un tutor con acceso** (su familia no existe, o existe pero sin adulto responsable vinculado —`families_meta.head_profile_id` nulo—). Puede seleccionar varios (o "Seleccionar todos") y pulsar **"Generar N cuenta(s)"**.
@@ -420,6 +443,8 @@ Seguridad: la tabla `provisioned_credentials` es **solo admin** (RLS `prov_creds
 
 ### 7.21 Configuración · Logo del club — `LogoSettings.tsx` (solo admin)
 
+> **Actualización (2026-12-07).** La vista «Configuración» (`ClubSettings.tsx`) reúne los **datos de pago del club** (`PaymentSettings`: IBAN validado con dígitos de control, Bizum, concepto y titular, guardados en `app_settings` con las claves `payment_iban`, `payment_bizum`, `payment_concept`, `payment_holder`; hook `src/hooks/use-club-settings.ts`) y el logo (`LogoSettings`).
+
 Pantalla **"Configuración"** (nav admin, icono engranaje) para gestionar la **identidad visual dinámica** de la aplicación. En su primera funcionalidad permite al administrador **cambiar el logo del club** cuando quiera:
 
 - **Formatos admitidos**: PNG, JPG y GIF; **tamaño máximo 3 MB**. Se valida el `MIME type` y el tamaño en cliente antes de subir.
@@ -428,13 +453,24 @@ Pantalla **"Configuración"** (nav admin, icono engranaje) para gestionar la **i
 
 Seguridad: la tabla `app_settings` y el bucket `branding` permiten **lectura a cualquiera** (`anon`+`authenticated`) pero **escritura solo al administrador** (RLS `app_settings_admin_write`, `branding_admin_insert/update/delete` comprobando `public.has_role(auth.uid(), 'admin')`). Respaldo: si aún no hay logo configurado o falla la lectura, se usa `DEFAULT_LOGO_URL` (el logo histórico), semilla también de `app_settings.logo_url` en la migración.
 
+### 7.22 Mi documentación — `MyDocuments.tsx` (family/senior/staff)
+
+Lista los registros del usuario (el suyo y los de sus hijos) con el estado de cada documento exigido (**sin aportar / en revisión / aprobado / rechazado**), el estado global y el motivo de rechazo. Permite subir o sustituir foto y documento de identidad, y volver a firmar. El fichero se sube a `player-docs/<uid>/documentos/…` y se guarda la ruta; la base de datos (trigger `registrations_guard`, M4) devuelve ese documento a «en revisión». Incluye debajo la **Ficha Federativa** (`FederativaDoc`).
+
+Documentos exigidos (decisión D3, `src/lib/docStatus.ts`): **adulto** — foto, documento por las dos caras y firma (la federativa cuenta solo si se ha subido); **menor** — solo la ficha federativa. `ValidationConsole` usa las mismas reglas («Aprobar todos» solo aprueba lo exigido y aportado).
+
+### 7.23 Solicitudes — `RegistrationRequests.tsx` (solo admin)
+
+- **Equipos solicitados:** jugador, equipo pedido y equipo actual. *Asignar* inserta en `player_teams` y, si no tenía equipo principal, fija `players.team_id`. *Descartar* borra `requested_team_id`. Las solicitudes ya cumplidas no aparecen.
+- **Roles solicitados:** adultos que pidieron ser entrenador o staff. *Conceder* añade el rol y, si no tiene hijos, quita `family`; *Descartar* borra `requested_role`.
+
 ---
 
 ## 8. Capa de datos (Supabase)
 
-### 8.1 Store de demo (`clubStore.ts` + `use-club-data.tsx`)
+### 8.1 Sin datos de demostración
 
-Existe un store cliente en memoria con tipos heredados (`Team`, `Player`, `Announcement`, etc.). El hook `useClubData` hidrata parcialmente este store desde Supabase (`teams`, `players`, `club_events`) y se suscribe a cambios en tiempo real. Sirve de **puente de compatibilidad** para las vistas heredadas mientras la migración a Supabase se completa. Los **partidos ya no viven en este store**: se retiró el tipo `Match` y el slice `matches` en la Fase 1, y todas las vistas leen la tabla real `matches` vía el hook `useMatches` (§7.19).
+Se han eliminado `src/lib/clubStore.ts`, `src/hooks/use-club-data.tsx` y `src/force-rebuild.ts`. Todas las vistas leen Supabase directamente. Utilidades comunes: `src/lib/errors.ts` (`userMessage`, `authMessage`: mensajes en español, detalle solo en consola), `src/lib/dates.ts` (fecha local, edad, temporada julio–junio), `src/lib/storage.ts` (subida a rutas propias `uploadOwnDoc`, límite de 10 MB, tipos permitidos, enlaces firmados con `signPlayerDoc`), `src/lib/csvExport.ts`. Los tipos de `src/integrations/supabase/types.ts` están **escritos a mano para el esquema final** y deben regenerarse tras aplicar las migraciones (PLAN_TECNICO 5.10).
 
 ### 8.2 Esquema PostgreSQL (migraciones `supabase/migrations/`)
 
@@ -521,19 +557,28 @@ Añadidas de forma aditiva e idempotente, coherentes con las políticas RLS exis
 
 ### 8.8 Edge Functions (`supabase/functions/`)
 
+> **Actualización (2026-12-07).** `admin-provision-parents` acepta varios jugadores por cuenta (`playerIds`), comprueba antes que la familia no tenga ya adulto responsable y que los hermanos no pertenezcan a familias distintas, comprueba el error de cada paso y, si algo falla, **deshace** lo creado (desvincula y borra la familia nueva y borra el usuario). CORS: si existe el secreto `ALLOWED_ORIGIN` (una o varias URLs separadas por comas), solo esas webs pueden llamarla. Máximo 200 cuentas por llamada.
+
 - **`admin-provision-parents`** — función `service_role` que crea cuentas de padre/tutor a partir de una lista de jugadores (§7.20). Verifica que el llamante es admin (consultando `user_roles`), genera usuario único + contraseña temporal + email sintético, marca `must_change_password`, vincula/crea la familia y el jugador, y persiste las credenciales en `provisioned_credentials`. El dominio sintético (`sbtmaspalomas.local`) debe coincidir con `SYNTHETIC_EMAIL_DOMAIN` de `src/lib/username.ts`.
+
+### 8.9 Migraciones pendientes (M1–M6, sin aplicar)
+
+En `supabase/pendientes/` (ver su [README](./supabase/pendientes/README.md)), **fuera** de `supabase/migrations/` para que no se apliquen solas: M1 esquema y nombre/apellidos · M2 equipos como `uuid` · M3 integridad, índices y `convocatorias.match_id` · M4 seguridad (RLS, guardas, admin protegido, `author_name`) · M5 `complete_registration`, solicitudes, `family_pins`, cuotas por temporada, `list_players_for_doubling`, caducidad de credenciales · M6 cierre. **El código de esta rama depende de ellas.**
 
 ---
 
 ## 9. Reglas de negocio destacadas
 
-- **Registro obligatorio**: sin registro federativo de adulto, la familia no accede al panel.
+- **Registro obligatorio**: sin registro de adulto, family/senior/staff no acceden al panel (§6.1).
 - **Identificador de cuenta** autogenerado `Apellido.Inicial-NN` (p. ej. `Perez.L-01`).
 - **Categoría U12**: los menores de categoría U12 **no** tienen chat de equipo; su comunicación pasa por el chat de familias con los adultos responsables (aplicado tanto en UI como en RLS).
-- **Prioridad de roles**: admin > coach > family > senior > staff > parent > player (el *responsable* prevalece sobre *senior*/*staff* cuando coexisten).
+- **Prioridad de roles**: admin > coach > family > senior > staff (el *responsable* prevalece sobre *senior*/*staff* cuando coexisten).
 - **Jugador Senior**: un adulto +18 se registra como jugador de sí mismo (`players.user_id`) y ve su propia cuota, equipos y convocatorias.
 - **Aprobación documental granular**: cada documento del registro se aprueba/rechaza por separado y el estado global se deriva.
-- **PIN de adulto** configurable por familia (`adult_pin`), con fallback demo `1234`.
+- **PIN de adulto** por familia, cifrado, con bloqueo de 5 minutos tras 5 fallos y reseteo por el admin (§5.3). Sin PIN por defecto.
+- **Roles y equipos solicitados**: entrenador/staff y el equipo de cada jugador se solicitan en el registro y los confirma el admin (§7.23).
+- **Cuotas**: tres plazos por temporada o pago único antes del primer vencimiento (§7.3).
+- **Documentos privados**: se guarda la ruta en Storage y se muestran con enlaces firmados temporales.
 - **Canal de difusión**: solo escriben admin/coach; las familias lo tienen en modo lectura.
 - **Ciclo de vida de los chats**: el admin puede activar/desactivar, cerrar (solo lectura), archivar (ocultar) o eliminar cualquier canal; la ausencia de configuración equivale a activo y abierto.
 - **Acceso por usuario o email**: en el login, un texto sin `@` se trata como **nombre de usuario** y se convierte al email sintético `<usuario>@sbtmaspalomas.local`; con `@`, como email normal.
@@ -555,11 +600,13 @@ Añadidas de forma aditiva e idempotente, coherentes con las políticas RLS exis
 - ✅ **Partidos/Calendario reales** (`matches`, §7.9/§7.19) — `PlayerView` y `MatchesManager` leen la tabla real; el *demo store* ya no guarda partidos.
 - ✅ **Cartelera del club** (`announcements`, §7.13) — `NewsBoard` es funcional; ya no es placeholder.
 
-**Puntos de atención / deuda técnica pendiente**:
+**Saldado el 2026-12-07** (rama `claude/magical-tesla-ndktb8`, pendiente de aplicar M1–M6): store de demostración eliminado, `as any` eliminados, Galería/Stats/Clasificación/Eventos retirados, botón «Reiniciar datos demo» retirado, componentes y dependencias sin uso eliminados, pruebas y CI añadidos. Detalle en [`GUIA_DECISIONES.md`](./GUIA_DECISIONES.md).
+
+**Puntos de atención / deuda técnica pendiente** *(los puntos 2, 5 y 6 quedan resueltos en la rama anterior)*:
 1. **Importación de Excel de partidos**: el botón existe pero está **deshabilitado** ("Próximamente"); falta el UPSERT por `match_number` (§7.19).
 2. **Secciones "Próximamente" en `PlayerView`**: Galería y Stats siguen como placeholders (§7.9).
 3. **Tienda / consola de pedidos de equipación**: dorsales y tallas están, pero falta la logística de pedidos a fábrica (Módulo 9, ver [`ROADMAP.md`](./ROADMAP.md)).
-4. **Componentes no enlazados**: `PlayersList.tsx` y `Board.tsx` existen como base pero no están en la navegación actual.
+4. ~~Componentes no enlazados~~: `PlayersList.tsx` y `Board.tsx` ya no existen.
 5. **Un `as any` residual** sobre `players.id_card_number` (columna heredada) tolerado en `use-club-data`.
 6. El botón *"Reiniciar datos demo"* en la cabecera resetea el store local (utilidad de desarrollo).
 
@@ -578,17 +625,21 @@ Añadidas de forma aditiva e idempotente, coherentes con las políticas RLS exis
 
 ## 11. Scripts y desarrollo
 
+Gestor de paquetes: **bun** (`bun.lock`).
+
 ```bash
-npm install       # o bun install / pnpm install
-npm run dev       # servidor de desarrollo (vite dev)
-npm run build     # build de producción
-npm run build:dev # build en modo development
-npm run preview   # previsualización del build
-npm run lint      # ESLint
-npm run format    # Prettier
+bun install          # dependencias
+bun run dev          # servidor de desarrollo (vite dev)
+bun run typecheck    # tipos TypeScript
+bun run lint         # ESLint
+bun run test         # pruebas unitarias (Vitest, src/**/*.test.ts)
+bun run build        # build de producción
 ```
 
-Configuración de linting en `eslint.config.js` (con `eslint-plugin-react-hooks`, `react-refresh`, `prettier`). Alias `@` → `src/` gestionado por `vite-tsconfig-paths`.
+- **Pruebas** (`vitest.config.ts`, `src/lib/__tests__/`): validación de documentos e IBAN, fechas y temporada, semáforo documental, roles, partidos, CSV de jugadores, login por usuario y exportación CSV.
+- **CI** (`.github/workflows/ci.yml`): en cada push y PR, `bun install --frozen-lockfile`, tipos, lint, pruebas y build.
+- **Cabeceras de seguridad** (`src/server.ts`): `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Strict-Transport-Security` y una CSP en modo **Report-Only**.
+- `.env.example` documenta las variables (`.env` solo puede contener valores públicos).
 
 ---
 
@@ -617,18 +668,23 @@ src/
 │   │   ├── PlayerDocuments.tsx    PlayerImport.tsx
 │   │   ├── DorsalManager.tsx      EquipmentSizes.tsx
 │   │   ├── MatchesManager.tsx     NewsBoard.tsx
-│   │   ├── Board.tsx              PlayersList.tsx
+│   │   ├── MyDocuments.tsx        RegistrationRequests.tsx
+│   │   ├── ClubSettings.tsx       LogoSettings.tsx
+│   │   ├── PinPad.tsx             ChangePinCard.tsx
 │   └── ui/                    # shadcn/ui (primitivas)
 ├── lib/
 │   ├── auth-context.tsx       # AuthProvider + perfiles de familia + roles
-│   ├── clubStore.ts           # Store demo (localStorage)
+│   ├── roles.ts               # Roles, etiquetas y prioridad (fuente única)
+│   ├── errors.ts              # Mensajes de error en español
+│   ├── dates.ts, validation.ts, docStatus.ts, csvExport.ts, storage.ts
+│   ├── __tests__/             # Pruebas unitarias (Vitest)
 │   ├── chatChannels.ts        # Claves/estado efectivo de canales de chat
 │   ├── username.ts            # Login unificado email / nombre de usuario
 │   ├── playersCsv.ts, zip.ts, matches.ts
 │   └── utils.ts, error-*.ts
 ├── hooks/
-│   ├── use-club-data.tsx      # Hidratación del store desde Supabase
-│   └── use-mobile.tsx
+│   ├── use-matches.ts, use-branding.ts
+│   └── use-club-settings.ts   # Datos de pago del club (app_settings)
 ├── integrations/
 │   ├── supabase/              # client, middleware, types
 │   └── lovable/               # OAuth Google
@@ -637,8 +693,9 @@ src/
 
 supabase/migrations/           # Esquema, RLS, triggers, funciones, seeds
 supabase/functions/            # Edge Functions (admin-provision-parents)
+supabase/pendientes/           # Migraciones M1–M6 SIN APLICAR (ver su README)
 ```
 
 ---
 
-*Documento generado a partir del análisis del código fuente. Última revisión: 2026-07-23 (rama `claude/user-manual-comprehensive-wsuvrt`). El plan de trabajo pendiente vive en [`ROADMAP.md`](./ROADMAP.md).*
+*Documento generado a partir del análisis del código fuente. Última revisión: 2026-12-07 (rama `claude/magical-tesla-ndktb8`). El plan de trabajo pendiente vive en [`ROADMAP.md`](./ROADMAP.md).*

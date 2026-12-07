@@ -4,6 +4,8 @@
 
 Este manual explica, paso a paso y sin tecnicismos, cómo funciona la aplicación del club y cómo hacer **todas** las tareas del día a día: dar de alta usuarios, crear equipos, añadir partidos, hacer convocatorias, cobrar cuotas, revisar documentos, comunicarte por los chats y mucho más.
 
+> **Versión actualizada (7-12-2026)** para la nueva versión de la app (rama `claude/magical-tesla-ndktb8`), que se publicará cuando el club actualice la base de datos. Novedades principales: PIN de adultos propio (ya no existe el «1234»), **Mi documentación**, **Solicitudes** de equipo y de rol, **pago único**, **datos de pago del club** y cuentas para **hermanos**. Las razones de cada cambio están en [`GUIA_DECISIONES.md`](./GUIA_DECISIONES.md).
+
 Está pensado para que **cualquier persona** —aunque no tenga experiencia con aplicaciones— pueda gestionar el club con soltura. Si es la primera vez que la usas, lee primero los apartados **1**, **2** y **3**; luego ve directamente al apartado de tu rol.
 
 ---
@@ -19,6 +21,7 @@ Está pensado para que **cualquier persona** —aunque no tenga experiencia con 
    - 4.3 [Dar de alta jugadores (a mano, por Excel/CSV y fotos)](#43-dar-de-alta-jugadores-fichas-jugadores)
    - 4.4 [Crear las cuentas de las familias](#44-crear-las-cuentas-de-las-familias)
    - 4.5 [Gestionar miembros y roles](#45-gestionar-miembros-y-roles)
+   - 4.5-bis [Solicitudes (equipos y roles)](#45-bis-solicitudes-equipos-y-roles)
    - 4.6 [Asignar jugadores a equipos](#46-asignar-jugadores-a-equipos)
    - 4.7 [Poner dorsales](#47-poner-dorsales)
    - 4.8 [Subir la documentación de cada jugador](#48-subir-la-documentación-de-cada-jugador)
@@ -28,11 +31,12 @@ Está pensado para que **cualquier persona** —aunque no tenga experiencia con 
    - 4.12 [Hacer convocatorias](#412-hacer-convocatorias)
    - 4.13 [La Cartelera (tablón de anuncios)](#413-la-cartelera-tablón-de-anuncios)
    - 4.14 [Los chats y su gestión](#414-los-chats-y-su-gestión)
-   - 4.15 [Cambiar el logo del club (Configuración)](#415-cambiar-el-logo-del-club-configuración)
+   - 4.15 [Configuración: datos de pago y logo del club](#415-configuración-datos-de-pago-y-logo-del-club)
 5. [Guía del ENTRENADOR](#5-guía-del-entrenador)
 6. [Guía de la FAMILIA (padres y tutores)](#6-guía-de-la-familia-padres-y-tutores)
    - 6.1 [Completar el registro federativo](#61-completar-el-registro-federativo)
    - 6.2 [Elegir perfil y el PIN de adultos](#62-elegir-perfil-y-el-pin-de-adultos)
+   - 6.2-bis [Mi documentación](#62-bis-mi-documentación)
    - 6.3 [La Ficha Federativa](#63-la-ficha-federativa)
    - 6.4 [Las tallas de equipación](#64-las-tallas-de-equipación)
    - 6.5 [Pagar las cuotas y subir el justificante](#65-pagar-las-cuotas-y-subir-el-justificante)
@@ -77,9 +81,9 @@ Cada cuenta tiene un rol, que determina qué pantallas ve y qué puede hacer:
 | **Entrenador** | Los entrenadores | Gestiona sus equipos: convocatorias, asistencia, dorsales, partidos y chats de sus equipos, cartelera. |
 | **Familia (Padre/Tutor)** | El adulto responsable de uno o varios menores | Registra a sus hijos, paga cuotas, ve convocatorias y partidos, chatea con el club. |
 | **Jugador Senior** | Un jugador **mayor de edad** que se apunta él mismo | Ve su cuota, sus equipos y sus convocatorias; no gestiona menores. |
-| **Staff** | Delegados, directiva, otras funciones | Ve la cartelera y los chats del club. |
+| **Staff** | Delegados, directiva, otras funciones | Ve la cartelera, los partidos, la difusión del club y su documentación. |
 
-> **Importante:** las cuentas de administrador y entrenador **las crea el club**. Las familias y los jugadores Senior se registran ellos mismos (o el club les crea la cuenta; ver apartado 4.4).
+> **Importante:** cualquiera que se registre entra como **Familia**. Quien quiera ser **entrenador** o **staff** lo indica en el registro y el club se lo concede en **Solicitudes** (apartado 4.5-bis). Las familias y los jugadores Senior se registran ellos mismos (o el club les crea la cuenta; ver apartado 4.4).
 
 ### 2.2 Los perfiles de familia (estilo "Netflix")
 
@@ -92,7 +96,13 @@ Así, el niño puede entrar a "su" perfil para ver sus cosas, y los adultos entr
 
 ### 2.3 El PIN de adultos
 
-Es un **código de 4 números** que protege el perfil de los adultos dentro de una cuenta de familia, para que los menores no accedan a la parte de gestión (pagos, datos personales…). Si aún no se ha configurado, el PIN inicial es **1234**.
+Es un **código de 4 números** que protege el perfil de los adultos dentro de una cuenta de familia, para que los menores no accedan a la parte de gestión (pagos, datos personales…).
+
+- **No hay PIN por defecto.** La primera vez que pulses «Adultos Responsables», la app te pedirá **crear** tu PIN (dos veces, para no equivocarte).
+- Puedes **cambiarlo** desde la pantalla de **Inicio** del perfil de adultos (tarjeta «Cambiar PIN»).
+- Si te equivocas **5 veces**, se bloquea **5 minutos**.
+- Si lo olvidas, pide al club que lo **restablezca**; la próxima vez crearás uno nuevo.
+- Las cuentas **sin hijos** no tienen PIN.
 
 ### 2.4 El identificador (código) de cuenta
 
@@ -132,7 +142,7 @@ En lugar de escribir email y contraseña, puedes pulsar **"Continuar con Google"
 
 ### 3.4 Si olvidaste la contraseña
 
-En la pantalla de "Entrar", pulsa **"¿Olvidaste tu contraseña?"**, escribe tu email y pulsa **"Enviar enlace"**. Recibirás un correo con instrucciones para poner una nueva.
+En la pantalla de "Entrar", pulsa **"¿Olvidaste tu contraseña?"**, escribe tu email y pulsa **"Enviar enlace"**. Recibirás un correo; **abre el enlace del correo** para poner la nueva contraseña (dos veces). Si entras en la página de cambio de contraseña sin ese enlace, verás «Enlace no válido».
 
 ### 3.5 Primer acceso de una cuenta creada por el club
 
@@ -140,10 +150,9 @@ Si el club te ha **entregado un usuario y una contraseña temporal**, la primera
 
 ### 3.6 Cerrar sesión y cambiar de perfil
 
-Arriba a la derecha hay tres botones:
+Arriba a la derecha hay dos botones:
 
-- 🔁 **Cambiar de perfil** (solo familias): vuelve a la pantalla de "¿Quién está viendo?".
-- 🔄 **Reiniciar datos demo**: es una utilidad de pruebas; en el uso normal no hace falta tocarla.
+- 🔁 **Cambiar de perfil** (solo familias con hijos): vuelve a la pantalla de "¿Quién está viendo?".
 - 🚪 **Cerrar sesión**: sale de tu cuenta.
 
 ---
@@ -162,7 +171,7 @@ El administrador tiene acceso a **todo**. En el menú de la izquierda verás est
 
 ### 4.1 La pantalla de Inicio
 
-Al entrar verás un saludo y cuatro **tarjetas de estadísticas**: número de jugadores, aprobados, pendientes y pagos pendientes. Debajo hay **accesos rápidos** a "Próximos partidos", "Chats", "Validar documentos", etc. Son atajos; todo se puede hacer también desde el menú.
+Al entrar verás un saludo y **tarjetas con datos reales** del club: jugadores, registros pendientes de revisar, pagos pendientes o en revisión y próximos partidos. Debajo hay **accesos rápidos** a "Próximos partidos", "Chats", "Validar documentos", etc. Son atajos; todo se puede hacer también desde el menú.
 
 ### 4.2 Crear y gestionar equipos
 
@@ -222,6 +231,7 @@ Menú **→ Cuentas de familias**. Sirve para **generar el usuario y la contrase
 
 1. Elige un **equipo** en el desplegable. Verás la lista de jugadores de ese equipo **que todavía no tienen una familia con acceso**.
 2. Marca las casillas de los jugadores para los que quieras crear cuenta (o usa **"Seleccionar todos"**).
+   - **Hermanos:** si varios jugadores ya están en la misma familia, se crea **una sola cuenta** para todos. Si son hermanos pero aún no tienen familia, marca **«Los seleccionados "Sin familia" son hermanos»** para que compartan cuenta.
 3. Pulsa **"Generar N cuenta(s)"**.
 4. La app crea, para cada uno, un **nombre de usuario** y una **contraseña temporal**, y te los muestra en pantalla.
 
@@ -229,7 +239,7 @@ Menú **→ Cuentas de familias**. Sirve para **generar el usuario y la contrase
 - Abajo, en **"Credenciales pendientes de entrega"**, tienes la lista completa.
 - Usa **"Copiar todo"** para copiarlas, o **"Exportar CSV"** para descargarlas en un archivo y, por ejemplo, imprimirlas o mandarlas.
 
-> ⚠️ **Muy importante:** la contraseña temporal **desaparece automáticamente** en cuanto el padre entra y la cambia. Entrégalas cuanto antes y no las guardes en otro sitio. Las cuentas ya usadas aparecen atenuadas y marcadas como **"Usada"**.
+> ⚠️ **Muy importante:** la contraseña temporal **desaparece automáticamente** en cuanto el padre entra y la cambia, y **caduca a los 14 días** si no se usa (la columna «Caduca» muestra la fecha). Entrégalas cuanto antes y no las guardes en otro sitio. Las usadas aparecen como **"Usada"** y las caducadas como **"Caducada"**; el botón **«Borrar caducadas»** elimina esas contraseñas. Si a una familia se le caduca, crea la cuenta de nuevo o restablécele la contraseña.
 
 Cuando el padre entre por primera vez con esas credenciales, la app le obligará a poner **su propia contraseña** (apartado 3.5).
 
@@ -242,6 +252,15 @@ Menú **→ Miembros**. Es el listado de todas las personas registradas.
 - **Asignar equipos a un entrenador**: cuando alguien es entrenador, aparecen unos interruptores para marcar **qué equipos** dirige.
 - **Vincular hijos a una familia**: puedes enlazar o desenlazar jugadores con la cuenta de una familia. Al vincular, se crea automáticamente la ficha de familia y su código.
 - **Chat privado con una familia**: hay un acceso directo para abrir la conversación privada con esa familia.
+- **Restablecer PIN** de una familia que lo ha olvidado: la próxima vez que entre en «Adultos Responsables» creará uno nuevo.
+- **Protección:** no puedes quitarte a ti mismo el rol de administrador, ni dejar al club sin ningún administrador.
+
+### 4.5-bis Solicitudes (equipos y roles)
+
+Menú **→ Solicitudes**. En el registro, las familias **piden** un equipo para cada hijo (y los Senior para sí mismos), y algunos adultos piden ser **entrenador** o **staff**. Nada de eso se aplica solo: lo confirmas aquí.
+
+- **Equipos solicitados:** pulsa **Asignar** para meter al jugador en ese equipo, o **Descartar** si no corresponde (luego puedes asignarle otro desde Equipos → Asignar jugadores).
+- **Roles solicitados:** pulsa **Conceder** para darle el rol, o **Descartar**. Si concedes el rol de entrenador, asígnale después sus equipos en **Miembros**.
 
 ### 4.6 Asignar jugadores a equipos
 
@@ -277,10 +296,11 @@ Cada archivo puede pesar hasta 5 MB. La lista muestra indicadores de qué docume
 Menú **→ Validación docs.** Aquí revisas la documentación que **suben las familias** al registrarse y decides si es correcta.
 
 1. Arriba tienes **filtros**: todos / pendientes / aprobados / rechazados, con un contador de cada uno.
-2. Cada registro (de un adulto o de un menor) muestra sus documentos: **foto**, **DNI anverso**, **DNI reverso**, **firma** y **Ficha Federativa**.
+2. Cada registro muestra sus documentos. A un **adulto** se le piden **foto**, **documento por delante y por detrás** y **firma** (y la **Ficha Federativa** si la ha subido). A un **menor** solo se le pide la **Ficha Federativa** (su foto y su DNI los gestiona el club en «Fichas jugadores»).
 3. Puedes **aprobar o rechazar cada documento por separado**. Si rechazas uno, puedes escribir el **motivo**.
 4. El **estado global** se calcula solo: si algo está rechazado → *rechazado*; si todo está aprobado → *aprobado*; si no, *pendiente*.
-5. Si está todo bien, pulsa **"Aprobar todos"**.
+5. Si está todo bien, pulsa **"Aprobar todos"** (aprueba lo que se pide y está subido).
+6. Cuando rechazas algo, la familia lo ve en **«Mi documentación»** con el motivo y puede volver a subirlo; entonces vuelve a aparecer como pendiente.
 
 > La Ficha Federativa solo cuenta para el estado global cuando ya se ha subido su PDF; mientras no exista, no bloquea la aprobación del resto. Las imágenes se ven en vista previa; la ficha federativa, al ser PDF, se abre con **"Abrir PDF"**.
 
@@ -292,23 +312,28 @@ Menú **→ Cuotas y pagos**.
 
 En la parte de configuración puedes **editar los importes y las fechas límite** de cada tipo de cuota: **Senior**, **Federado** y **Escuela**. No están fijados: tú decides. Hay dos formas de pago:
 
-- **Pago único** (mediados de septiembre), con un pequeño descuento.
-- **Tres plazos** (septiembre, noviembre y febrero).
+- **Tres plazos** (septiembre, noviembre y febrero): es lo que se emite por defecto.
+- **Pago único**: la familia puede elegirlo ella misma **antes de que venza el primer plazo**, y sus tres plazos se sustituyen por uno.
 
 Los valores iniciales de referencia (editables) son:
 
 | | Senior | Federado | Escuela |
 |---|---|---|---|
-| Pago único | 120 € | 390 € | 245 € |
-| 1er plazo | 50 € | 175 € | 100 € |
+| Pago único | 170 € | 390 € | 245 € |
+| 1er plazo | 100 € | 175 € | 100 € |
 | 2º plazo | 50 € | 125 € | 90 € |
 | 3er plazo | 50 € | 125 € | 90 € |
-| **Total a plazos** | **150 €** | **425 €** | **280 €** |
+| **Total a plazos** | **200 €** | **425 €** | **280 €** |
+
+#### a-bis) Emitir las cuotas de la temporada
+
+Pulsa **«Emitir cuotas de temporada»**, elige la **temporada** (por ejemplo 2026-2027), revisa las **tres fechas** de vencimiento y los jugadores, y confirma. Se crean los tres plazos de cada jugador según su tipo de cuota. Si un jugador ya tenía cuotas de esa temporada, no se duplican.
 
 #### b) Revisar y marcar los pagos
 
 - Verás **estadísticas** (total / pendientes / pagados / rechazados) y el **dinero** total y ya cobrado.
 - La lista muestra cada pago con su jugador y equipo.
+- Puedes **filtrar** por temporada, estado (incluido **«Justificante en revisión»**: pagos con comprobante subido que esperan tu revisión), equipo o nombre, y **exportar a Excel** (CSV) lo que estés viendo.
 - Al abrir un pago, ves el **comprobante** que subió la familia y puedes marcarlo como **pagado**, **pendiente** o **rechazado**.
 
 ### 4.11 Crear partidos y el calendario
@@ -331,16 +356,17 @@ Menú **→ Convocatorias**. Una convocatoria es la citación de los jugadores a
 **Para crear una convocatoria:**
 1. Pulsa **"Crear Convocatoria"**.
 2. Elige el tipo: **Entrenamiento** o **Partido**.
-3. Selecciona el **equipo**, la **fecha**, la **hora**, el **lugar** y añade **notas** si quieres.
-4. Opcional: escribe el **"Mínimo de jugadores (acta)"**, es decir, cuántos hacen falta como mínimo para el acta federativa.
-5. Guarda.
+3. Selecciona el **equipo**. Si es un **partido**, puedes elegir el **partido del calendario** al que corresponde: se rellenan solos la fecha, la hora y el lugar, y las familias verán el rival.
+4. Revisa la **fecha**, la **hora** y el **lugar** y añade **notas** si quieres.
+5. Opcional: escribe el **"Mínimo de jugadores (acta)"**, es decir, cuántos hacen falta como mínimo para el acta federativa.
+6. Guarda.
 
 **Qué verás en cada convocatoria:**
 - El **listado de convocados** (los jugadores del equipo).
 - Un contador de **confirmados** frente al mínimo (por ejemplo `7 / 8`). Se pone en **rojo** si aún no se llega al mínimo federativo.
 - Al abrir el detalle, ves jugador a jugador si ha **confirmado**, ha reportado un **problema** o sigue **pendiente**. Todo se **actualiza en vivo** conforme responden.
 
-**"Doblar" jugadores:** si necesitas completar el equipo con jugadores de otra categoría autorizados, puedes **añadirlos** a la convocatoria. Aparecerán con la etiqueta **"Doblado"** y podrás quitarlos si hace falta.
+**"Doblar" jugadores:** si necesitas completar el equipo con jugadores de otra categoría autorizados, puedes **añadirlos** a la convocatoria desde el detalle. La lista muestra **todos los jugadores del club** con su equipo entre paréntesis. Aparecerán con la etiqueta **"Doblado"** y podrás quitarlos si hace falta.
 
 ### 4.13 La Cartelera (tablón de anuncios)
 
@@ -373,9 +399,13 @@ Menú **→ Chats**. La mensajería del club funciona en **tiempo real**. Hay va
 
 ---
 
-### 4.15 Cambiar el logo del club (Configuración)
+### 4.15 Configuración: datos de pago y logo del club
 
-Menú **→ Configuración** (icono de engranaje, visible solo para el administrador). Desde aquí puedes **cambiar el logo del club cuando quieras**, sin tocar ningún código. El logo aparece en la **pantalla de entrada** (la de iniciar sesión) y en la **cabecera** de la app, arriba a la izquierda.
+Menú **→ Configuración** (icono de engranaje, visible solo para el administrador).
+
+**Datos de pago:** escribe el **IBAN** del club (la app comprueba que sea un IBAN español válido), el número de **Bizum**, el **concepto** que deben poner las familias y el **titular** de la cuenta, y pulsa **Guardar**. Las familias los verán en «Cuotas y pagos», en la tarjeta **«Cómo pagar»**.
+
+**Logo:** desde aquí puedes **cambiar el logo del club cuando quieras**, sin tocar ningún código. El logo aparece en la **pantalla de entrada** (la de iniciar sesión) y en la **cabecera** de la app, arriba a la izquierda.
 
 **Cómo cambiarlo, paso a paso:**
 
@@ -401,7 +431,7 @@ Menú **→ Configuración** (icono de engranaje, visible solo para el administr
 
 ## 5. Guía del ENTRENADOR
 
-El entrenador ve un menú más reducido, centrado en **sus equipos**: Inicio, Cartelera, Partidos, Convocatorias, Dorsales, Control de asistencia y Chats.
+El entrenador ve un menú más reducido, centrado en **sus equipos**. Si te has registrado tú mismo, marca «Entrenador (solicitud)» en el registro y espera a que el club te conceda el rol y te asigne tus equipos: Inicio, Cartelera, Partidos, Convocatorias, Dorsales, Control de asistencia y Chats.
 
 ### 5.1 Ver tus partidos
 Menú **→ Partidos**: ves solo los partidos de **tus equipos**, con fecha, rival, casa/fuera y el enlace al pabellón en el mapa. Como entrenador **también puedes crear partidos** de tus equipos (mismo formulario que en 4.11).
@@ -411,7 +441,7 @@ Menú **→ Convocatorias**: igual que el administrador (apartado 4.12), pero so
 
 ### 5.3 Control de asistencia
 Menú **→ Control de asistencia**. Es tu herramienta para pasar lista.
-1. Elige tu **equipo** y la **fecha** (no se permiten fechas futuras).
+1. Elige tu **equipo** y la **fecha** (no se permiten fechas futuras). Salen también los jugadores que están en varios equipos. (El administrador puede pasar lista de cualquier equipo.)
 2. Por cada jugador, marca **Asiste**, **Retraso** o **Falta**. Si es falta, indica si es **justificada** o **injustificada**.
 3. Abajo tienes un **resumen mensual** por jugador (retrasos, presencias y ausencias).
 
@@ -434,11 +464,12 @@ Como familia gestionas a tus hijos/as: su registro, sus documentos, sus cuotas y
 La **primera vez** que entres, la app te pedirá completar el registro federativo. **No podrás usar el panel hasta terminarlo.** Es un asistente de **3 pasos**:
 
 **Paso 1 — Tus datos (el adulto):**
-- Nombre, apellidos, tipo y número de documento (DNI/Pasaporte), fecha de nacimiento, teléfono y email.
-- Un selector de **tipo de usuario**. Elige **"Adulto responsable de un menor"** si vienes a apuntar a tus hijos. (Las otras opciones son para jugadores Senior, entrenadores o staff.)
+- Nombre, apellidos, tipo y número de documento (**DNI, NIE o Pasaporte**), fecha de nacimiento, teléfono y email. La app comprueba que la **letra del DNI/NIE** sea correcta y que seas **mayor de edad**.
+- Un selector de **tipo de usuario**. Elige **"Adulto responsable de un menor"** si vienes a apuntar a tus hijos. (Las otras opciones son para jugadores Senior y para quien quiera **solicitar** ser entrenador o staff.)
 
 **Paso 2 — Tus hijos/as:**
-- Añade uno o varios menores: nombre, apellidos, fecha de nacimiento, documento y **equipo** al que se apuntan.
+- Añade uno o varios menores: nombre, apellidos, fecha de nacimiento (debe ser **menor de 18**), documento y el **equipo que solicitas**. El club confirmará el equipo; hasta entonces tu hijo no aparece en él.
+- Si el club ya había dado de alta a tu hijo, aparece como **«Ya registrado»**: solo tienes que confirmarlo.
 - Puedes añadir varios y borrar los que quieras de la lista.
 
 **Paso 3 — Documentación y autorizaciones:**
@@ -446,19 +477,27 @@ La **primera vez** que entres, la app te pedirá completar el registro federativ
 - Marca las **autorizaciones**: derechos de imagen, traslados en coches particulares, asistencia médica de urgencia (para menores) y la **autorización obligatoria de cesión de datos** a federación, seguros, etc.
 - **Firma con el dedo** (o el ratón) en el recuadro de firma. Si te equivocas, puedes borrar y repetir.
 
-Al enviar, tus datos y los de tus hijos quedan registrados y a la espera de que el club **valide** los documentos. Se te genera automáticamente el **código de cuenta** (apartado 2.4).
+Al enviar, todo se guarda **de una sola vez** (si algo falla, no queda nada a medias y puedes volver a intentarlo) y queda a la espera de que el club **valide** los documentos y **confirme** los equipos. Se te genera automáticamente el **código de cuenta** (apartado 2.4).
 
 ### 6.2 Elegir perfil y el PIN de adultos
 
 Cada vez que entres verás **"¿Quién está viendo?"**:
-- Pulsa **Adultos Responsables** e introduce el **PIN de 4 dígitos** para gestionar (cuotas, documentos…). Si no lo has cambiado, es **1234**.
+- Pulsa **Adultos Responsables** e introduce tu **PIN de 4 dígitos** para gestionar (cuotas, documentos…). La primera vez te pedirá **crearlo** (apartado 2.3).
 - Pulsa el perfil de un **hijo/a** para ver directamente sus cosas (jornada, calendario, chat de su equipo…).
 
 Puedes cambiar la **foto** de cada perfil de hijo pulsando sobre su avatar. Para volver a esta pantalla en cualquier momento, usa el botón 🔁 **"Cambiar de perfil"** de arriba a la derecha.
 
+### 6.2-bis Mi documentación
+
+Menú **→ Mi documentación** (dentro del perfil de adultos). Aquí ves, para ti y para cada hijo, el estado de cada documento: **Sin aportar**, **En revisión**, **Aprobado** o **Rechazado** (con el **motivo**).
+
+- Si un documento falta o está rechazado, pulsa **Subir** o **Sustituir** y elige el archivo (foto o PDF, máximo 10 MB).
+- Si hay que repetir la **firma**, pulsa **Volver a firmar**, firma en el recuadro y pulsa **Enviar firma**.
+- Lo que subas vuelve a quedar **En revisión** hasta que el club lo mire.
+
 ### 6.3 La Ficha Federativa
 
-Menú **→ Ficha federativa** (dentro del perfil de adultos).
+Está al final de **Mi documentación** (dentro del perfil de adultos).
 
 - **Descargar la ficha de tu hijo/a**: cuando el club haya subido la ficha federativa cumplimentada, aquí podrás descargarla en PDF por cada jugador. Si aún no está, verás "Aún no disponible".
 - **Subir la ficha firmada**: tras el reconocimiento médico, sube aquí el PDF firmado. Verás una etiqueta con su estado: **en revisión**, **aprobada** o **rechazada**.
@@ -475,9 +514,12 @@ Menú **→ Tallas / Equipación**.
 
 Menú **→ Cuotas y pagos** (dentro del perfil de adultos).
 
-- Arriba ves la tarjeta **"Cuota anual"** con los importes y fechas límite que corresponden a tus hijos (según su equipo).
+- La tarjeta **«Cómo pagar»** muestra el **IBAN** (con botón para copiarlo), el **Bizum**, el **concepto** que debes poner y el titular.
+- La tarjeta **"Cuota anual"** muestra los importes y fechas límite que corresponden a tus hijos (según su equipo).
+- Los pagos aparecen **agrupados por hijo y temporada**.
+- **¿Prefieres pagar de una vez?** Antes de que venza el primer plazo, pulsa **«Cambiar a pago único»**: los tres plazos se sustituyen por un único pago.
 - Verás un resumen de lo que está **al día** y lo **pendiente**, y tu **deuda** total.
-- Por cada cuota pendiente, puedes **subir el comprobante** del pago (una foto o PDF del justificante bancario). Una vez subido, queda a la espera de que el club lo confirme.
+- Por cada cuota pendiente, puedes **subir el comprobante** del pago (una foto o PDF del justificante bancario). Una vez subido, aparece como **«Justificante en revisión»** hasta que el club lo confirme. Si el club lo rechaza, puedes subir otro.
 
 ### 6.6 Lo que ve el jugador
 
@@ -485,17 +527,18 @@ Cuando entras al perfil de un hijo/a (o si el propio niño entra a su perfil), l
 
 - **Jornada**: el próximo partido, con el enfrentamiento, si es en casa o fuera y un enlace al pabellón en el mapa.
 - **Calendario**: todos los partidos del equipo.
-- **Clasificación**: la tabla de la liga de su equipo.
-- **Eventos**: torneos, campus y demás actividades del club.
-- **Tablón**: anuncios y avisos.
-- **Galería** y **Stats**: de momento aparecen como *"Próximamente"*.
+- **Tablón**: los anuncios del club.
+
+(La clasificación, los eventos, la galería y las estadísticas se han quitado por ahora; ver `GUIA_DECISIONES.md`, P8.)
 
 ### 6.7 Responder a las convocatorias
 
 Cuando el entrenador cita al equipo, el jugador lo ve en **"Mis Convocatorias"** (desde su perfil).
 
 - Verás solo las convocatorias que le corresponden.
-- Por cada una puedes **Confirmar asistencia** o **Reportar un problema** (llegaré tarde / no puedo asistir / lesión / otro), añadiendo una nota si hace falta.
+- Por cada una puedes **Confirmar asistencia** o **Reportar un problema** (llegaré tarde / no puedo asistir / lesión / otro; hay que elegir el motivo), añadiendo una nota si hace falta.
+- Si cambian tus planes, pulsa **«Cambiar respuesta»**.
+- Si es un partido vinculado al calendario, verás el **rival**.
 - Tu respuesta llega **al instante** al entrenador.
 
 ---
@@ -504,11 +547,11 @@ Cuando el entrenador cita al equipo, el jugador lo ve en **"Mis Convocatorias"**
 
 Un jugador **mayor de 18 años** que se apunta él mismo. En el registro (apartado 6.1, Paso 1) elige el tipo **"Jugador Senior (+18)"**. No gestiona menores: se registra como jugador de sí mismo.
 
-Como Senior, tu menú incluye: Inicio, Cartelera, Partidos, Ficha federativa, Mis Convocatorias, Tallas / Equipación, Cuotas y pagos y Chats. En la práctica:
+Como Senior, tu menú incluye: Inicio, Cartelera, Partidos, Mi documentación (con la ficha federativa), Mis Convocatorias, Talla equipación, Cuotas y pagos y Chats. En el registro **solicitas tu equipo**, y el club lo confirma. En la práctica:
 
 - **Mis Convocatorias**: confirmas o reportas problemas igual que en el apartado 6.7.
 - **Cuotas y pagos**: ves **tu** cuota (tipo Senior) y subes tu comprobante.
-- **Ficha federativa** y **Tallas**: gestionas las tuyas.
+- **Mi documentación** (con la ficha federativa) y **Tallas**: gestionas las tuyas.
 - **Chats**: participas en los de tus equipos y en la difusión.
 
 ---
@@ -517,9 +560,11 @@ Como Senior, tu menú incluye: Inicio, Cartelera, Partidos, Ficha federativa, Mi
 
 El Staff (delegados, directiva u otras funciones) tiene un acceso sencillo, centrado en la información y la comunicación:
 
+- **Registro:** el staff también completa el registro al entrar (marcando «Staff (solicitud)»); el club le concede el rol en Solicitudes.
 - **Inicio** y **Cartelera**: consulta avisos y novedades del club.
 - **Partidos**: consulta el calendario.
-- **Chats**: participa en el canal de **Staff** y en la **Difusión** del club.
+- **Mi documentación**: el estado de tus documentos.
+- **Chats**: la **Difusión** del club (solo lectura) y, si el club los tiene activos, los canales de staff.
 
 El Staff no gestiona cuotas ni menores.
 
@@ -528,10 +573,16 @@ El Staff no gestiona cuotas ni menores.
 ## 9. Preguntas frecuentes y soluciones
 
 **No me deja entrar al panel; me pide "completar el registro federativo".**
-Eres una familia y aún no has terminado el registro. Complétalo (apartado 6.1); es obligatorio para acceder.
+Aún no has terminado el registro (obligatorio para familias, Senior y Staff). Complétalo (apartado 6.1). Si sale un error al comprobarlo, pulsa **Reintentar**.
 
 **Soy familia y no recuerdo el PIN de adultos.**
-Si nunca lo cambiaste, prueba con **1234**. Si lo cambiaste y no lo recuerdas, contacta con el club para que te ayude.
+Pide al club que lo **restablezca** (Miembros → Restablecer PIN). La próxima vez que entres en «Adultos Responsables» crearás uno nuevo. Si lo has bloqueado por fallar 5 veces, espera 5 minutos.
+
+**Me registré como entrenador (o staff) pero sigo viendo el menú de familia.**
+Tu petición está pendiente: el club tiene que concederte el rol en **Solicitudes**. Mientras tanto verás un aviso en Inicio.
+
+**Mi hijo no aparece en su equipo.**
+El equipo que pediste en el registro lo tiene que **confirmar el club** en Solicitudes.
 
 **El club me dio un usuario y una contraseña, pero al entrar me obliga a cambiarla.**
 Es lo normal en el primer acceso: elige tu propia contraseña en la pantalla "Crea tu contraseña" (apartado 3.5). Esa contraseña será la que uses de ahí en adelante.
@@ -549,7 +600,7 @@ El comprobante queda a la espera de que el **club lo confirme**. En cuanto lo re
 El club todavía no la ha subido. Verás "Aún no disponible" hasta que esté lista.
 
 **(Admin) Generé cuentas de familias pero ya no veo la contraseña de una.**
-La contraseña temporal **desaparece** en cuanto esa familia entra y la cambia (aparece como "Usada"). Es lo esperado; a partir de ahí la contraseña la controla la familia.
+La contraseña temporal **desaparece** en cuanto esa familia entra y la cambia (aparece como "Usada"), o cuando caduca a los 14 días ("Caducada"). Es lo esperado.
 
 **(Admin) Al importar el CSV, algunas filas salen como "duplicado".**
 Significa que ya existe un jugador con ese número de documento o ese nombre. Esas filas se omiten para no duplicar; el resto sí se importa.

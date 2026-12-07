@@ -5,7 +5,14 @@
 > el estado real del código (`PRODUCT_SPEC.md` + revisión de `src/` y
 > `supabase/migrations/`).
 >
-> Fecha de revisión: **2026-07-21** · Rama de trabajo: `claude/fase-1-crear-partidos-oamzjo`
+> Fecha de revisión: **2026-12-07** · Rama de trabajo: `claude/magical-tesla-ndktb8`
+>
+> **Novedad 2026-12-07:** el código se ha adaptado a la base de datos final
+> ([`PLAN_TECNICO.md`](./PLAN_TECNICO.md), fases 1, 2 y 4). Las migraciones M1–M6
+> están escritas pero **sin aplicar** en [`supabase/pendientes/`](./supabase/pendientes/README.md),
+> y esta rama no debe pasar a `main` hasta aplicarlas. Explicación no técnica y
+> alternativas: [`GUIA_DECISIONES.md`](./GUIA_DECISIONES.md). Ver §5 «Estado del
+> plan técnico».
 
 ---
 
@@ -71,11 +78,11 @@ partidos.
 - ✅ El admin sube además **foto** (`players.photo_url`) y **documento de identidad** (`players.id_document_url`) por jugador, y registra **tipo/número de documento** (`players.id_document_type`/`id_document_number`).
 - ✅ **Alta e importación de jugadores** por el admin (`PlayerImport.tsx`, embebido en «Fichas jugadores»): alta **manual**, **importación CSV** con indicador de estructura + plantilla descargable (`src/lib/playersCsv.ts`), y **vinculación masiva de fotos desde un ZIP** cuyo nombre de fichero es el identificador del jugador (nº de documento / nombre; lector ZIP sin dependencias en `src/lib/zip.ts`).
 
-### 📋 Módulo 10 — Convocatorias — *casi completo (falta vínculo a partido)*
+### 📋 Módulo 10 — Convocatorias — ✅ *completo (requiere M3/M5/M6)*
 
 - ✅ **"Doblar" jugadores de otras categorías** (`convocatoria_extra_players`).
 - ✅ **Contador en tiempo real** en **rojo** si no se llega al mínimo (`convocatorias.min_players`), con roster por jugador y refresco en vivo (Realtime).
-- ⏳ **Tarjetas por partido de la semana** (vínculo `convocatoria → match`) — pendiente del Módulo 6.
+- ✅ **Vínculo convocatoria → partido** (`convocatorias.match_id`): al crear una convocatoria de partido se elige el partido del calendario y la familia ve el rival. *(Código hecho; requiere M3.)*
 - ✅ Placeholders `current_user_id`/`current_player_id` retirados (integrados con `useAuth`, ya en Fase 0). Corregido el filtrado de `ConvocatoriesPlayer` (mostraba todas).
 
 ### ⏱️ Módulo 5 — Asistencia — ✅ *persistida en Supabase*
@@ -86,15 +93,16 @@ con RLS (admin/coach gestionan; jugador/familia leen lo suyo). Retirado `localSt
 
 ### 🖼️ / 📊 Fases en reserva
 
-- **Galería Multimedia**: repositorio de fotos por partido con **RLS** para que cada familia/jugador solo vea las de su categoría. Hoy es *"Próximamente"* en `PlayerView`.
-- **Estadísticas Técnicas**: panel del entrenador para anotar puntos/faltas/rebotes/asistencias + **gráficos evolutivos** en el perfil del jugador. Hoy es *"Próximamente"*.
+- **Galería Multimedia**: repositorio de fotos por partido con **RLS** para que cada familia/jugador solo vea las de su categoría. *(El recuadro «Próximamente» se ha retirado de `PlayerView`; decisión P8.)*
+- **Estadísticas Técnicas**: panel del entrenador para anotar puntos/faltas/rebotes/asistencias + **gráficos evolutivos** en el perfil del jugador. *(Ídem.)*
 
 ### 🧱 Deuda técnica transversal (bloqueante)
 
 - ✅ **Versionar tipos y migraciones** de `registrations`, `payments`, `convocatorias`, `convocatoria_responses`; regenerar `src/integrations/supabase/types.ts` y eliminar los `as any`. *(Hecho en Fase 0.)*
 - ✅ **Cartelera/Tablón general** (`NewsBoard`) implementada contra Supabase (tabla
   `announcements`, RLS + Realtime) y enlazada en la navegación; el `Board.tsx` demo
-  se retiró. Queda `PlayersList.tsx`, que existe pero no está enlazado en la navegación.
+  se retiró. `PlayersList.tsx` también se ha eliminado.
+- ✅ **Store de demostración eliminado** (`clubStore`, `use-club-data`), sin `as any`, 33 componentes y 29 dependencias sin uso retirados, pruebas unitarias y CI. *(2026-12-07.)*
 
 ---
 
@@ -124,8 +132,8 @@ Es el núcleo deportivo del que dependen Convocatorias, Jornada y Cartelera.
 3. ✅ Creación manual de partidos (admin/coach en `MatchesManager`) y visualización real conectada a la tabla: `PlayerView` (Jornada + Calendario), `MatchesManager` y `FamilyAgenda`, con orden federativo Local–Visitante, indicador CASA/FUERA y botón a Google Maps del pabellón (hooks `useMatches` + helpers `lib/matches.ts`).
 4. ✅ Retirado `matches` del *demo store* (`clubStore`): el tipo `Match` y el slice `matches` ya no existen; todo se lee de Supabase.
 
-### Fase 2 — Convocatorias completas (Módulo 10) · *alta* — ✅ **Completada** (salvo vínculo a partido)
-1. ⏳ Vincular convocatoria de partido a un `match` — **pendiente**, depende de la Fase 1.
+### Fase 2 — Convocatorias completas (Módulo 10) · *alta* — ✅ **Completada**
+1. ✅ Vincular convocatoria de partido a un `match` (`convocatorias.match_id`, requiere M3).
 2. ✅ **"Doblar"**: jugadores de otras categorías (`convocatoria_extra_players`).
 3. ✅ **Contador de mínimo federativo** (`convocatorias.min_players`) en rojo cuando no se alcanza.
 4. ✅ Rechazos/confirmaciones en vivo (Supabase Realtime) en el panel del entrenador, con roster por jugador. Corregido además el filtrado de `ConvocatoriesPlayer` (antes mostraba todas).
@@ -177,3 +185,19 @@ Fase 1 · Calendario/GesDeportiva ──► Fase 2 · Convocatorias completas
 **Recomendación:** cerrar primero **Fase 0 → 1 → 2** (núcleo deportivo del MVP),
 luego paralelizar 3/4/5/6 según recursos, y dejar la Fase 7 para cuando el MVP
 esté estabilizado.
+
+---
+
+## 5. Estado del plan técnico (2026-12-07)
+
+| Bloque | Estado |
+|---|---|
+| Fase 1 — Correcciones de código (1.1–1.18) | ✅ Hecho en `claude/magical-tesla-ndktb8` (1.18 accesibilidad: hecho en formularios nuevos; quedan algunos antiguos). |
+| Fase 2 — Calidad (2.1 CI, 2.3 tests unitarios, 2.4 limpieza, cabeceras de seguridad) | ✅ Hecho. Cabeceras en `src/server.ts` en lugar de `vercel.json`. |
+| 2.2 Preset de Vercel | ⏳ Configuración en el panel de Vercel (`NITRO_PRESET=vercel`). |
+| 2.3 Pruebas E2E | ⏳ Requieren un proyecto de Supabase de pruebas. |
+| 2.5 Rutas por sección · 2.6 TanStack Query | ⏳ Pospuesto hasta aplicar la base de datos final (reorganización grande; mejor probar todo junto). |
+| Fase 3 — Base de datos (M1–M6) | ⏳ Escrita en `supabase/pendientes/`, **sin aplicar**. |
+| Fase 4 — Código que depende de la BD (4.1–4.7, 4.9–4.11) | ✅ Hecho (asumiendo M1–M6). |
+| 4.8 Importador Excel de partidos | ⏳ Falta un fichero de ejemplo (decisión P9). |
+| P6 Descuento por hermanos | ⏳ Falta la regla del club. |

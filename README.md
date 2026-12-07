@@ -1,66 +1,86 @@
 # SBT Maspalomas - App de Gestión del Club
 
-Aplicación web integral para la gestión de un club de baloncesto, desarrollada con **React + Vite** y conectada a **Supabase** para autenticación, base de datos y almacenamiento de documentos.
+Aplicación web para la gestión del club de baloncesto SBT Maspalomas: registro
+federativo y documentación, equipos, partidos, convocatorias, asistencia, cuotas,
+chats y cartelera. Conectada a **Supabase** (autenticación, base de datos y
+almacenamiento) y publicada en **Vercel**. El proyecto está conectado a
+**Lovable**.
 
-## Características
+> ⚠️ **Rama `claude/magical-tesla-ndktb8`:** el código está adaptado a la base de
+> datos final. **No la pases a `main`** hasta aplicar las migraciones de
+> [`supabase/pendientes/`](./supabase/pendientes/README.md).
 
-- **Autenticación**: Sistema de roles (Admin, Entrenador, Padres, Jugadores)
-- **Registro Federativo**: Formulario completo con subida de documentos
-- **Gestión de Equipos**: Control de equipos por categoría
-- **Control de Asistencia**: Registro de entrenamientos y partidos
-- **Gestión de Pagos**: Control de cuotas y justificantes
-- **Comunicaciones**: Chats en tiempo real entre usuarios
-- **Cartelera**: Anuncios y eventos del club
+## Documentación
 
-## Stack Tecnológico
+| Documento | Para quién | Contenido |
+|---|---|---|
+| [`GUIA_DECISIONES.md`](./GUIA_DECISIONES.md) | Todo el mundo | Qué se ha cambiado, decisiones tomadas y alternativas, tareas pendientes. |
+| [`MANUAL_USUARIO.md`](./MANUAL_USUARIO.md) | Usuarios del club | Cómo usar la app, por rol. |
+| [`PRODUCT_SPEC.md`](./PRODUCT_SPEC.md) | Desarrollo | Especificación de todo lo implementado. |
+| [`PLAN_TECNICO.md`](./PLAN_TECNICO.md) | Desarrollo | Plan de remediación e instrucciones de base de datos. |
+| [`AUDITORIA.md`](./AUDITORIA.md) | Desarrollo | Auditoría de código y seguridad. |
+| [`ROADMAP.md`](./ROADMAP.md) | Club y desarrollo | Lo que falta respecto al plan inicial. |
+| [`AGENTS.md`](./AGENTS.md) | Desarrollo | Normas obligatorias para modificar el proyecto. |
 
-- **Framework**: TanStack Start + TanStack Router sobre React 19 y Vite
-- **Estilos**: Tailwind CSS 4
-- **UI Components**: shadcn/ui (Radix UI)
-- **Datos/Estado**: TanStack Query · react-hook-form + zod
-- **Base de Datos**: Supabase (PostgreSQL)
-- **Almacenamiento**: Supabase Storage
-- **Autenticación**: Supabase Auth
-- **Gestor de paquetes**: bun (`bun.lock` es el lockfile oficial)
+## Stack
 
-## Instalación
+- **TanStack Start + TanStack Router** sobre **React 19** y **Vite 8**
+- **Tailwind CSS 4** + shadcn/ui (Radix UI)
+- **Supabase**: PostgreSQL con RLS, Auth, Storage, Realtime y Edge Functions
+- **Vitest** para pruebas · **GitHub Actions** para CI
+- Gestor de paquetes: **bun** (`bun.lock` es el lockfile oficial)
+
+## Desarrollo
 
 ```bash
 bun install
-bun run dev
+bun run dev          # servidor de desarrollo
+bun run typecheck    # tipos
+bun run lint         # ESLint
+bun run test         # pruebas unitarias
+bun run build        # build de producción
 ```
+
+## Variables de entorno
+
+Ver [`.env.example`](./.env.example):
+
+```
+VITE_SUPABASE_URL=https://<proyecto>.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=<clave publishable/anon>
+```
+
+`.env` está en el repositorio porque lo gestiona Lovable y **solo puede contener
+valores públicos**. Nunca pongas ahí la clave `service_role`. Para el render en
+servidor (SSR) hacen falta también `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY`
+en Vercel.
 
 ## Despliegue
 
-La aplicación está configurada para desplegarse en **Vercel** con integración automática desde GitHub.
+Vercel despliega automáticamente desde GitHub. En el proyecto de Vercel hay que
+fijar `NITRO_PRESET=vercel` (ver PLAN_TECNICO 2.2). Las cabeceras de seguridad
+se añaden en `src/server.ts`.
 
-### Variables de Entorno
+La Edge Function `supabase/functions/admin-provision-parents` se despliega con la
+CLI de Supabase y usa el secreto opcional `ALLOWED_ORIGIN` (PLAN_TECNICO 5.11).
 
-```
-VITE_SUPABASE_URL=https://kiifznmcpyvalupdtnrq.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=<tu-anon-key>
-```
-
-## Estructura del Proyecto
+## Estructura
 
 ```
 src/
-├── components/        # Componentes React reutilizables
-├── pages/            # Páginas de la aplicación
-├── lib/              # Utilidades y helpers
-├── integrations/     # Integración con Supabase
-├── hooks/            # Custom React hooks
-└── routes/           # Definición de rutas
+├── components/club/  # Pantallas y componentes de la app
+├── components/ui/    # Primitivas de shadcn/ui en uso
+├── routes/           # Rutas (routeTree.gen.ts es autogenerado)
+├── hooks/            # Hooks (partidos, logo, datos de pago)
+├── lib/              # Lógica común (roles, fechas, validaciones, errores…)
+│   └── __tests__/    # Pruebas unitarias
+├── integrations/     # Cliente y tipos de Supabase
+└── server.ts         # Entrada de servidor + cabeceras de seguridad
+supabase/
+├── migrations/       # Migraciones aplicadas
+├── pendientes/       # Migraciones M1–M6 pendientes de aplicar
+└── functions/        # Edge Functions
 ```
-
-## Estado del Desarrollo
-
-- ✅ Fase 1: Conexión a Supabase completada
-- ✅ Fase 2: Registro de jugadores funcional
-- ✅ Fase 3: Subida de documentos a Storage
-- 🔄 Fase 4: Gestión deportiva (Partidos, Asistencia)
-- ⏳ Fase 5: Comunicaciones en tiempo real
-- ⏳ Fase 6: Gestión de pagos
 
 ## Licencia
 
