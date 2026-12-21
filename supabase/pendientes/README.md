@@ -29,6 +29,25 @@ depende de ella.**
 - Si más adelante se usa `supabase db push`, marcarla como aplicada con
   `supabase migration repair --status applied 20261221120000`.
 
+## ⏳ Segunda migración pendiente de aplicar (2026-12-21)
+
+`supabase/migrations/20261221130000_calendarios.sql` — «Calendarios»: edición de
+partidos, competición, horario provisional e historial de cambios de horario
+(detalle en `PRODUCT_SPEC.md` §8.11). **El código de la rama
+`claude/nifty-davinci-gn92yg` depende de ella.**
+
+- Requiere M1–M6 (ya aplicadas). **No depende** de `20261221120000`: se pueden
+  aplicar en cualquier orden. Es **aditiva e idempotente**: se puede repetir.
+- Se aplica igual: **copia de seguridad** → pegar el fichero completo en el
+  **editor SQL** de Supabase → ejecutar.
+- Aplicarla **al publicar el código**: con el código nuevo y sin la migración,
+  «Calendarios» se ve pero **crear o editar partidos falla** (columnas nuevas) y
+  no hay avisos de cambios. Con la migración y el código antiguo todo sigue
+  funcionando (las columnas nuevas tienen valor por defecto y la reimportación CSV
+  sigue pudiendo actualizar).
+- Si más adelante se usa `supabase db push`, marcarla como aplicada con
+  `supabase migration repair --status applied 20261221130000`.
+
 Lo que sigue describe cómo se aplicaron M1–M6, como referencia.
 
 Explicación para no técnicos: [`GUIA_DECISIONES.md`](../../GUIA_DECISIONES.md).

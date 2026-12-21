@@ -560,53 +560,65 @@ export type Database = {
       };
       matches: {
         Row: {
+          competition: string | null;
           created_at: string;
           created_by: string | null;
           id: string;
           is_home: boolean;
+          is_provisional: boolean;
           match_date: string;
           match_number: string | null;
           match_time: string | null;
           notes: string | null;
           opponent: string;
           phase: string | null;
+          schedule_changed_at: string | null;
           status: string;
           team_id: string;
           updated_at: string;
+          updated_by: string | null;
           venue: string | null;
           venue_address: string | null;
         };
         Insert: {
+          competition?: string | null;
           created_at?: string;
           created_by?: string | null;
           id?: string;
           is_home?: boolean;
+          is_provisional?: boolean;
           match_date: string;
           match_number?: string | null;
           match_time?: string | null;
           notes?: string | null;
           opponent: string;
           phase?: string | null;
+          schedule_changed_at?: string | null;
           status?: string;
           team_id: string;
           updated_at?: string;
+          updated_by?: string | null;
           venue?: string | null;
           venue_address?: string | null;
         };
         Update: {
+          competition?: string | null;
           created_at?: string;
           created_by?: string | null;
           id?: string;
           is_home?: boolean;
+          is_provisional?: boolean;
           match_date?: string;
           match_number?: string | null;
           match_time?: string | null;
           notes?: string | null;
           opponent?: string;
           phase?: string | null;
+          schedule_changed_at?: string | null;
           status?: string;
           team_id?: string;
           updated_at?: string;
+          updated_by?: string | null;
           venue?: string | null;
           venue_address?: string | null;
         };
@@ -616,6 +628,53 @@ export type Database = {
             columns: ["team_id"];
             isOneToOne: false;
             referencedRelation: "teams";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      match_schedule_changes: {
+        Row: {
+          changed_at: string;
+          changed_by: string | null;
+          id: string;
+          match_id: string;
+          new_date: string | null;
+          new_time: string | null;
+          new_venue: string | null;
+          old_date: string | null;
+          old_time: string | null;
+          old_venue: string | null;
+        };
+        Insert: {
+          changed_at?: string;
+          changed_by?: string | null;
+          id?: string;
+          match_id: string;
+          new_date?: string | null;
+          new_time?: string | null;
+          new_venue?: string | null;
+          old_date?: string | null;
+          old_time?: string | null;
+          old_venue?: string | null;
+        };
+        Update: {
+          changed_at?: string;
+          changed_by?: string | null;
+          id?: string;
+          match_id?: string;
+          new_date?: string | null;
+          new_time?: string | null;
+          new_venue?: string | null;
+          old_date?: string | null;
+          old_time?: string | null;
+          old_venue?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "match_schedule_changes_match_id_fkey";
+            columns: ["match_id"];
+            isOneToOne: false;
+            referencedRelation: "matches";
             referencedColumns: ["id"];
           },
         ];

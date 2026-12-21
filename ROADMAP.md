@@ -15,6 +15,11 @@
 >
 > **Novedad 2026-12-21 (bis):** «Próxima jornada» y exportación del cartel de
 > partidos de la semana (Fase 1, punto 5).
+>
+> **Novedad 2026-12-21 (ter):** «Calendarios» (sustituye a «Partidos»): filtros por
+> equipo, hijo, fechas, competición y casa/fuera; vista por fecha o por equipo;
+> edición de partidos; horario provisional e historial de cambios con aviso a las
+> familias (Fase 1, punto 6). **Requiere aplicar la migración `20261221130000`.**
 
 ---
 
@@ -57,13 +62,17 @@ Las **2 fases "en reserva"** (Galería y Estadísticas) siguen como *"Próximame
 ### 🏀 Módulo 6 — Calendario e Importación Exprés (GesDeportiva) — *parcial (creación manual ✅)*
 
 Ya existe la **tabla `matches`** en Supabase (con RLS) y toda la app la lee de forma
-real: `PlayerView` (Jornada/Calendario), `MatchesManager` y `FamilyAgenda`,
+real: `PlayerView` (Jornada/Calendario), `Calendars` («Calendarios», antes `MatchesManager`), el inicio de familias y `FamilyAgenda`,
 con orden federativo Local–Visitante, indicador CASA/FUERA y botón a Google Maps del
 pabellón (hooks `useMatches` + helpers `lib/matches.ts`). El *demo store* ya no guarda
 partidos.
 
 - ✅ **Tabla `matches`** con **`match_number` (nº oficial federativo)** preparado como clave del UPSERT (índice único parcial), `is_home`, fase, fecha/hora, `team_id`, pabellón + dirección.
-- ✅ **Creación manual** de partidos por admin/coach (`MatchesManager`), con el equipo del coach limitado a sus `coach_teams`.
+- ✅ **Creación y edición manual** de partidos por admin/coach (`MatchFormDialog`, desde «Calendarios»), con el coach limitado a sus `coach_teams` (también en la BD: `can_manage_team`).
+- ✅ **Calendarios segmentados** (2026-12-21): filtros por equipo(s), hijo/a, fechas, competición (Insular/Autonómica/Otra) y casa/fuera, agrupación por fecha o por equipo, filtros recordados por perfil; la familia ve por defecto solo los partidos de sus hijos (también en su inicio).
+- ✅ **Cambios de horario** (2026-12-21): marca de horario provisional e historial automático (`match_schedule_changes`) de cada cambio de fecha, hora o pabellón, manual o por reimportación CSV, con aviso «Horario cambiado · antes: …» a las familias.
+- ⏳ **Avisar a la convocatoria vinculada** cuando cambia el horario de su partido: hoy la convocatoria conserva la fecha/hora copiadas al vincularla y hay que corregirla a mano.
+- ⏳ **Notificación activa** (push/email) del cambio de horario: hoy el aviso se ve al entrar en la app.
 - ✅ **Visualización "sagrada"**: orden federativo `Local – Visitante`, indicador **CASA** (color corporativo) / **FUERA**, y **pabellón como enlace a Google Maps**.
 - ✅ **Importación CSV** de partidos (2026-12-21, `MatchesCsvImport.tsx` + `src/lib/matchesCsv.ts`): previsualización por fila y UPSERT por `match_number`, que actualiza horarios provisionales o inserta nuevas fases sin duplicar.
 - ⏳ **Lectura directa del Excel** de GesDeportiva: pendiente de un fichero de ejemplo (P9); mientras, se exporta a CSV.
@@ -132,10 +141,11 @@ Base sana antes de construir módulos nuevos.
 ### Fase 1 — Calendario e Importación GesDeportiva (Módulo 6) · *alta prioridad* — 🟡 **Parcial** (creación manual ✅; importación CSV ✅; Excel directo pendiente)
 Es el núcleo deportivo del que dependen Convocatorias, Jornada y Cartelera.
 1. ✅ Tabla `matches` (con `match_number` único parcial preparado para el UPSERT, fase, `is_home`, fecha/hora, `team_id`, pabellón + dirección) + RLS + seed de partidos de ejemplo (migración `20260723100000_matches.sql`).
-2. ✅ Importador **CSV** con lógica **UPSERT por `match_number`** (botón «Importar CSV» en `MatchesManager`, 2026-12-21). ⏳ Falta leer el Excel de GesDeportiva sin convertirlo (P9).
-3. ✅ Creación manual de partidos (admin/coach en `MatchesManager`) y visualización real conectada a la tabla: `PlayerView` (Jornada + Calendario), `MatchesManager` y `FamilyAgenda`, con orden federativo Local–Visitante, indicador CASA/FUERA y botón a Google Maps del pabellón (hooks `useMatches` + helpers `lib/matches.ts`).
+2. ✅ Importador **CSV** con lógica **UPSERT por `match_number`** (botón «Importar CSV», hoy en «Calendarios», 2026-12-21; columnas opcionales `competicion` y `provisional`). ⏳ Falta leer el Excel de GesDeportiva sin convertirlo (P9).
+3. ✅ Creación manual de partidos (admin/coach; hoy en «Calendarios») y visualización real conectada a la tabla: `PlayerView` (Jornada + Calendario), «Calendarios» y `FamilyAgenda`, con orden federativo Local–Visitante, indicador CASA/FUERA y botón a Google Maps del pabellón (hooks `useMatches` + helpers `lib/matches.ts`).
 4. ✅ Retirado `matches` del *demo store* (`clubStore`): el tipo `Match` y el slice `matches` ya no existen; todo se lee de Supabase.
 5. ✅ **«Próxima jornada»** automática (partidos del club en los próximos 7 días) y **cartel «Partidos de la semana» exportable en PNG** por admin/coach, con estilo editable por el admin en «Configuración» (`NextMatchday`, `src/lib/jornada.ts`, `src/lib/jornadaPoster.ts`; 2026-12-21; PRODUCT_SPEC §7.24).
+6. ✅ **«Calendarios»** (2026-12-21; PRODUCT_SPEC §7.19, §8.11): filtros y agrupación, partidos de los hijos en el espacio de la familia, edición por admin/coach, competición, horario provisional e historial de cambios con avisos. **Requiere aplicar la migración `20261221130000_calendarios.sql`.**
 
 ### Fase 2 — Convocatorias completas (Módulo 10) · *alta* — ✅ **Completada**
 1. ✅ Vincular convocatoria de partido a un `match` (`convocatorias.match_id`, requiere M3).

@@ -32,6 +32,12 @@ const COLUMN_HELP: [string, string, string][] = [
     "Nº oficial del partido (Cod. Partido). Si ya existe, el partido se actualiza en vez de duplicarse.",
   ],
   ["notas", "No", "Información adicional"],
+  ["competicion", "No", "INSULAR, AUTONOMICA u OTRA (para filtrar en Calendarios)"],
+  [
+    "provisional",
+    "No",
+    "SI o NO: horario pendiente de confirmar. Si se deja vacío, los partidos nuevos insulares quedan como provisionales y los existentes conservan su valor.",
+  ],
 ];
 
 /**
@@ -75,11 +81,15 @@ export function MatchesCsvImport({
 
   const runImport = async () => {
     if (!parsed || toApply === 0) return;
+    const byId = new Map(existing.map((m) => [m.id, m]));
     const payloads = parsed.rows.flatMap((row, i) => {
       const plan = plans[i];
-      return plan.kind === "insert" || plan.kind === "update"
-        ? [toMatchPayload(row, plan.teamId, parsed.present, userId)]
-        : [];
+      if (plan.kind === "insert") return [toMatchPayload(row, plan.teamId, parsed.present, userId)];
+      if (plan.kind === "update")
+        return [
+          toMatchPayload(row, plan.teamId, parsed.present, userId, byId.get(plan.existingId)),
+        ];
+      return [];
     });
     setImporting(true);
     try {
@@ -111,8 +121,9 @@ export function MatchesCsvImport({
         <p className="text-muted-foreground">
           La primera fila debe ser la cabecera. Separador: punto y coma (;) o coma (,). Si vuelves a
           importar un partido con el mismo <span className="font-mono">numero_acta</span>, se
-          actualiza (útil cuando la federación cambia horarios). Las columnas opcionales que no
-          incluyas no se modifican en los partidos existentes.
+          actualiza (útil cuando la federación cambia horarios): los cambios de fecha, hora o
+          pabellón quedan registrados y las familias ven el aviso «Horario cambiado». Las columnas
+          opcionales que no incluyas no se modifican en los partidos existentes.
         </p>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">

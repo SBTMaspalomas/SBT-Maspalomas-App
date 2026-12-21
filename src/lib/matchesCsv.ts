@@ -8,6 +8,7 @@
 import type { Database } from "@/integrations/supabase/types";
 import { normalizeKey, parseCsvDate, readCsvTable } from "./csv";
 import type { MatchRow } from "./matches";
+import { defaultProvisional, type Competition } from "./calendar";
 
 type MatchInsert = Database["public"]["Tables"]["matches"]["Insert"];
 
@@ -18,7 +19,9 @@ export type OptionalMatchColumn =
   | "direccion"
   | "fase"
   | "numero_acta"
-  | "notas";
+  | "notas"
+  | "competicion"
+  | "provisional";
 
 export const MATCH_CSV_HEADERS = [
   "equipo",
@@ -31,6 +34,8 @@ export const MATCH_CSV_HEADERS = [
   "fase",
   "numero_acta",
   "notas",
+  "competicion",
+  "provisional",
 ] as const;
 
 const REQUIRED = ["equipo", "rival", "condicion", "fecha"] as const;
@@ -41,14 +46,16 @@ const OPTIONAL: OptionalMatchColumn[] = [
   "fase",
   "numero_acta",
   "notas",
+  "competicion",
+  "provisional",
 ];
 
 // Separador «;» para que Excel en español lo abra en columnas y las direcciones
 // con comas no necesiten comillas.
 export const MATCH_CSV_TEMPLATE = [
   MATCH_CSV_HEADERS.join(";"),
-  "Infantil A;CB Gran Canaria;CASA;2027-01-09;11:00;Pabellón El Tablero;Calle Tablero, 24, 35100 Maspalomas;Liga · Jornada 3;96464;",
-  "Infantil A;CB Telde;FUERA;16/01/2027;17:00;Pabellón Rita Hernández;C/ El Hornillo s/n, 35200 Telde;Liga · Jornada 4;96468;Salida en guagua 15:30",
+  "Infantil A;CB Gran Canaria;CASA;2027-01-09;11:00;Pabellón El Tablero;Calle Tablero, 24, 35100 Maspalomas;Liga · Jornada 3;96464;;INSULAR;SI",
+  "Infantil A;CB Telde;FUERA;16/01/2027;17:00;Pabellón Rita Hernández;C/ El Hornillo s/n, 35200 Telde;Liga · Jornada 4;96468;Salida en guagua 15:30;INSULAR;NO",
 ].join("\n");
 
 // Alias aceptados por columna (normalizados) → clave canónica.
@@ -83,10 +90,26 @@ const HEADER_ALIASES: Record<string, string> = {
   match_number: "numero_acta",
   observaciones: "notas",
   notes: "notas",
+  competition: "competicion",
+  tipo_competicion: "competicion",
+  ambito: "competicion",
+  horario_provisional: "provisional",
+  is_provisional: "provisional",
 };
 
 const HOME_VALUES = new Set(["casa", "c", "local", "l", "si", "true", "1"]);
 const AWAY_VALUES = new Set(["fuera", "f", "visitante", "v", "no", "false", "0"]);
+const YES_VALUES = new Set(["si", "s", "true", "1", "x", "provisional"]);
+const NO_VALUES = new Set(["no", "n", "false", "0", "confirmado", "definitivo"]);
+const COMPETITION_VALUES: Record<string, Competition> = {
+  insular: "insular",
+  autonomica: "autonomica",
+  autonomico: "autonomica",
+  regional: "autonomica",
+  canaria: "autonomica",
+  otra: "otra",
+  otro: "otra",
+};
 
 export interface ParsedMatchRow {
   /** Nº de línea en el CSV (1 = cabecera), para mensajes de error. */
@@ -102,6 +125,9 @@ export interface ParsedMatchRow {
   phase: string | null;
   match_number: string | null;
   notes: string | null;
+  competition: Competition | null;
+  /** null = celda vacía (se aplica el valor por defecto o el ya guardado). */
+  is_provisional: boolean | null;
   errors: string[];
 }
 
@@ -175,6 +201,20 @@ export function parseMatchesCsv(text: string): MatchCsvParseResult {
     const time = parseMatchTime(cell(cells, "hora"));
     if (time.error) errors.push(time.error);
 
+    const rawCompetition = cell(cells, "competicion");
+    const competition = rawCompetition
+      ? (COMPETITION_VALUES[normalizeKey(rawCompetition)] ?? null)
+      : null;
+    if (rawCompetition && !competition)
+      errors.push(`Competición no válida: "${rawCompetition}" (INSULAR, AUTONOMICA u OTRA)`);
+
+    const rawProvisional = cell(cells, "provisional");
+    const provKey = normalizeKey(rawProvisional);
+    let is_provisional: boolean | null = null;
+    if (YES_VALUES.has(provKey)) is_provisional = true;
+    else if (NO_VALUES.has(provKey)) is_provisional = false;
+    else if (rawProvisional) errors.push(`Provisional no válido: "${rawProvisional}" (SI o NO)`);
+
     rows.push({
       line,
       team,
@@ -187,6 +227,8 @@ export function parseMatchesCsv(text: string): MatchCsvParseResult {
       phase: optional(cells, "fase"),
       match_number: optional(cells, "numero_acta"),
       notes: optional(cells, "notas"),
+      competition,
+      is_provisional,
       errors,
     });
   }
@@ -237,6 +279,8 @@ function changedFields(
   if (present.has("direccion")) pairs.push([row.venue_address, existing.venue_address]);
   if (present.has("fase")) pairs.push([row.phase, existing.phase]);
   if (present.has("notas")) pairs.push([row.notes, existing.notes]);
+  if (present.has("competicion")) pairs.push([row.competition, existing.competition]);
+  if (row.is_provisional !== null) pairs.push([row.is_provisional, existing.is_provisional]);
   return pairs.some(([a, b]) => (a ?? null) !== (b ?? null));
 }
 
@@ -313,13 +357,19 @@ export function planMatchImport(
  * llevan las mismas claves (las columnas opcionales ausentes no se envían, así
  * que al actualizar se conservan). `status` nunca se envía: los partidos nuevos
  * quedan «scheduled» y los existentes mantienen el suyo. `created_by` debe ser
- * el usuario actual por la política RLS `matches_staff_manage`.
+ * el usuario actual por la política RLS de INSERT (al actualizar, la base de
+ * datos conserva el autor original).
+ *
+ * `is_provisional` se envía siempre (mismas claves en todas las filas): el valor
+ * del CSV si lo trae; si no, el ya guardado (`existing`, al actualizar) o, en un
+ * partido nuevo, provisional cuando la competición es insular.
  */
 export function toMatchPayload(
   row: ParsedMatchRow,
   teamId: string,
   present: Set<OptionalMatchColumn>,
   userId: string,
+  existing?: MatchRow,
 ): MatchInsert {
   const payload: MatchInsert = {
     team_id: teamId,
@@ -328,11 +378,16 @@ export function toMatchPayload(
     match_date: row.match_date as string,
     match_number: row.match_number,
     created_by: userId,
+    is_provisional:
+      row.is_provisional ??
+      existing?.is_provisional ??
+      defaultProvisional(present.has("competicion") ? row.competition : null),
   };
   if (present.has("hora")) payload.match_time = row.match_time;
   if (present.has("pabellon")) payload.venue = row.venue;
   if (present.has("direccion")) payload.venue_address = row.venue_address;
   if (present.has("fase")) payload.phase = row.phase;
   if (present.has("notas")) payload.notes = row.notes;
+  if (present.has("competicion")) payload.competition = row.competition;
   return payload;
 }

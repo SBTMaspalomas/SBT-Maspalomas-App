@@ -19,6 +19,10 @@ function existingMatch(over: Partial<MatchRow>): MatchRow {
     notes: null,
     status: "scheduled",
     created_by: null,
+    updated_by: null,
+    competition: null,
+    is_provisional: false,
+    schedule_changed_at: null,
     created_at: "",
     updated_at: "",
     ...over,
@@ -116,7 +120,54 @@ describe("importación de partidos (CSV)", () => {
       match_date: "2027-01-01",
       match_number: null,
       created_by: "u1",
+      is_provisional: false,
       venue: null,
     });
+  });
+
+  it("lee competición y provisional, y valida sus valores", () => {
+    const res = parseMatchesCsv(
+      "equipo;rival;condicion;fecha;competicion;provisional\n" +
+        "A;B;CASA;2027-01-01;Insular;\n" +
+        "A;C;CASA;2027-01-02;autonómica;si\n" +
+        "A;D;CASA;2027-01-03;liga;quizá\n",
+    );
+    expect(res.present.has("competicion")).toBe(true);
+    expect(res.rows[0]).toMatchObject({ competition: "insular", is_provisional: null, errors: [] });
+    expect(res.rows[1]).toMatchObject({ competition: "autonomica", is_provisional: true });
+    expect(res.rows[2].errors).toHaveLength(2);
+  });
+
+  it("provisional: valor del CSV, si no el guardado, si no por defecto según competición", () => {
+    const res = parseMatchesCsv(
+      "equipo;rival;condicion;fecha;competicion\nA;B;CASA;2027-01-01;INSULAR\nA;C;CASA;2027-01-02;OTRA",
+    );
+    const insertInsular = toMatchPayload(res.rows[0], TEAM.id, res.present, "u1");
+    expect(insertInsular).toMatchObject({ competition: "insular", is_provisional: true });
+    const insertOtra = toMatchPayload(res.rows[1], TEAM.id, res.present, "u1");
+    expect(insertOtra.is_provisional).toBe(false);
+    // Al actualizar un partido ya confirmado no se vuelve a marcar como provisional.
+    const update = toMatchPayload(
+      res.rows[0],
+      TEAM.id,
+      res.present,
+      "u1",
+      existingMatch({ is_provisional: false }),
+    );
+    expect(update.is_provisional).toBe(false);
+  });
+
+  it("detecta cambios de competición y provisional al reimportar", () => {
+    const res = parseMatchesCsv(
+      "equipo;rival;condicion;fecha;hora;numero_acta;competicion;provisional\n" +
+        "Pre-Cadete Masculino;Gran Canaria;CASA;2027-01-09;11:00;96464;INSULAR;NO\n",
+    );
+    const plans = planMatchImport(
+      res.rows,
+      [TEAM],
+      [existingMatch({ competition: "insular", is_provisional: true })],
+      res.present,
+    );
+    expect(plans[0].kind).toBe("update");
   });
 });
