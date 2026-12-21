@@ -2,7 +2,9 @@
 
 > Documento técnico-funcional que describe **todo lo implementado** en la aplicación de gestión del club de baloncesto **SBT Maspalomas** ("El Baloncesto en el Sur · Gran Canaria").
 >
-> Última revisión del código: **2026-12-21** (rama `claude/practical-ride-tdwsqv`, decisiones del club). Con las decisiones del club sobre los «detalles a valorar» incorpora el **código de familia y el usuario con formato «Nombre.A-AA»** (§7.20, §9), una **única talla general** con la ropa de viaje opcional (§7.18) y el **tipo de cuota que la familia elige y confirma** y solo el admin puede cambiar después (tabla `payment_plans`, RPC `choose_payment_plan`; §7.3). Los cambios de base de datos están en la migración `20261221150000_codigo_y_plan_cuota.sql` (§8.10), que **hay que aplicar a mano** después de `20261221120000_hijos_y_justificantes.sql`.
+> Última revisión del código: **2026-12-21** (rama `claude/sharp-allen-cjp888`). **Registro familiar en dos pasos y documentación de toda la familia**, según el proceso definido por el club: paso 1 con los datos, la documentación, la cesión de datos y la firma del adulto («Continuar»); paso 2 con los datos y, opcionalmente, la foto y el documento de identidad de cada hijo («Volver al espacio familiar»; §7.1). El **identificador de la familia** («Nombre.A-AA») sale del **primer hijo inscrito**, no del mayor (§9). En el espacio familiar el avatar del adulto lleva **su nombre** y, si aún no hay PIN, se pide **crearlo antes de entrar en ningún perfil** (RPC `has_adult_pin`; §5.3, §7.10). La sección **«Documentación»** (antes «Mi documentación») permite aportar o sustituir, mientras el club no los valide, la foto y el documento de **todos** los miembros de la familia, y el club los valida en «Validación docs.» (§7.2, §7.22). Cambios de base de datos en `20261221160000_registro_familia_documentos.sql` (§8.13), **pendiente de aplicar a mano**.
+>
+> Revisión previa: **2026-12-21** (rama `claude/practical-ride-tdwsqv`, decisiones del club). Con las decisiones del club sobre los «detalles a valorar» incorpora el **código de familia y el usuario con formato «Nombre.A-AA»** (§7.20, §9), una **única talla general** con la ropa de viaje opcional (§7.18) y el **tipo de cuota que la familia elige y confirma** y solo el admin puede cambiar después (tabla `payment_plans`, RPC `choose_payment_plan`; §7.3). Los cambios de base de datos están en la migración `20261221150000_codigo_y_plan_cuota.sql` (§8.10), que **hay que aplicar a mano** después de `20261221120000_hijos_y_justificantes.sql`.
 >
 > Revisión previa: **2026-12-21** (rama `claude/nifty-davinci-gn92yg`, 2.ª entrega). Incorpora los **avisos de cambio de horario**: las **convocatorias vinculadas a un partido se actualizan solas** cuando cambia su fecha, hora o pabellón (§7.7); **notificaciones push al móvil** de esos cambios a familias, jugadores y entrenadores del equipo (Edge Function `push-notifications`, service worker `public/sw.js`, tarjeta «Avisos en este móvil», app instalable con manifest e iconos; §7.25); y la marca **«Horario cambiado»** en la «Próxima jornada» y su cartel (§7.24). Requiere la migración `20261221140000_avisos_horario.sql` (§8.12), desplegar la Edge Function y configurar sus claves VAPID (§8.8), **pendientes de hacer a mano**.
 >
@@ -124,6 +126,8 @@ Las familias con hijos eligen perfil al entrar (`FamilySelector`, §7.10):
 - Si la familia aún no tiene PIN (`not_set`), se le pide **crearlo** (dos veces) con `set_adult_pin`. Se cambia desde Inicio (`ChangePinCard.tsx`, pide el actual). El admin lo restablece desde «Miembros» (`reset_adult_pin`).
 - **Un perfil por hijo/a** → vista de jugador (`PlayerView`).
 
+**Primer acceso tras el registro (2026-12-21).** El selector consulta `has_adult_pin()` (no gasta intentos). Si la familia aún no tiene PIN, avisa «Antes de seguir, entra en tu avatar», resalta el avatar del adulto, que abre directamente la creación del PIN, y **desactiva los avatares de los hijos** hasta que se cree. Si la consulta falla, no se bloquea nada y se sigue el flujo normal (`verify_adult_pin` → `not_set` → crear).
+
 El PIN es una barrera de interfaz para el móvil compartido, no una medida de seguridad fuerte (decisión P7 en `GUIA_DECISIONES.md`).
 
 ### 5.4 Flujo de la pantalla `/auth`
@@ -159,7 +163,7 @@ Menú definido en el array `NAV` de `src/routes/_authenticated/index.tsx`. «Hij
 | Cartelera | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | Calendarios (§7.19; crear/editar/importar solo admin y coach de sus equipos) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | Próxima jornada (§7.24; exportar imagen solo admin/coach) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| Mi documentación (§7.22, incluye la ficha federativa) | | | ✔ | ✔ | ✔ | |
+| Documentación (§7.22, incluye la ficha federativa) | | | ✔ | ✔ | ✔ | |
 | Miembros | ✔ | | | | | |
 | Solicitudes (§7.23) | ✔ | | | | | |
 | Cuentas de familias | ✔ | | | | | |
@@ -175,7 +179,7 @@ Menú definido en el array `NAV` de `src/routes/_authenticated/index.tsx`. «Hij
 | Chats | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | Configuración (§7.21) | ✔ | | | | | |
 
-Se han retirado «Registro federativo» como entrada de menú (ahora es el paso obligatorio de §6.1), «Mi zona» y la entrada suelta «Ficha federativa» (integrada en «Mi documentación»).
+Se han retirado «Registro federativo» como entrada de menú (ahora es el paso obligatorio de §6.1), «Mi zona» y la entrada suelta «Ficha federativa» (integrada en «Documentación», antes «Mi documentación»).
 
 ### 6.3 Cabecera y `Home`
 
@@ -194,6 +198,12 @@ Se han retirado «Registro federativo» como entrada de menú (ahora es el paso 
 ## 7. Módulos funcionales
 
 ### 7.1 Registro federativo — `RegistrationFlow.tsx`
+
+> **Actualización (2026-12-21, registro familiar en dos pasos) — prevalece sobre lo descrito abajo.** Proceso definido por el club:
+> - **Paso 1 · Tus datos** (todos los tipos de usuario): datos personales y tipo de usuario; **«Tu documentación (nombre del adulto)»**, con un aviso de que son los documentos del adulto que se registra, no los de sus hijos: documento por las dos caras y foto (opcionales, se pueden aportar después); **cesión de datos** (obligatoria) y **firma**. El adulto responsable pulsa **«Continuar»**. Senior, entrenador y staff envían aquí («Completar registro»).
+> - **Paso 2 · Tus hijos** (solo adulto responsable): datos del hijo/a y, **opcionalmente**, **sus documentos** (foto y documento por las dos caras). Se puede añadir otro hijo («Guardar y añadir otro hijo/a»). Debajo van las autorizaciones de los menores (imagen, traslados y asistencia médica). Los hijos que ya dio de alta el club aparecen como «Ya registrado» y también se les pueden adjuntar documentos. **«Volver al espacio familiar»** lo envía todo; «Atrás» vuelve al paso 1 sin perder nada.
+> - El **primer hijo inscrito da nombre al espacio familiar** (identificador, §9). Al terminar, `reloadAll()` lleva al selector de perfiles (§7.10), donde se pide crear el PIN.
+> - Envío: los ficheros se suben a `player-docs/<uid>/registro/…` (prefijos `adulto_`, `menorN_`) y se llama una sola vez a `complete_registration`. Cada menor del payload puede llevar `photo_path`, `dni_front_path` y `dni_back_path`, que `_register_family_children` guarda en su registro `minor` tras comprobar que están en la carpeta del usuario (migración §8.13).
 
 > **Actualización (2026-12-07) — sustituye a lo descrito abajo donde difiera.** El asistente tiene 3 pasos. Valida el documento según su tipo (**DNI**/**NIE** con letra de control, **Pasaporte** de 5–20 caracteres; `src/lib/validation.ts`) y la edad (adulto ≥ 18, menor < 18, senior ≥ 18; `ageOn` en `src/lib/dates.ts`). «Entrenador» y «Staff» aparecen como **(solicitud)**: el usuario sigue como `family` y queda `registrations.requested_role` para que lo confirme el admin (§7.23). El equipo de cada hijo (y el del senior) es una **solicitud** (`requested_team_id`), no una asignación. Los hijos que el club ya dio de alta aparecen como «Ya registrado» y se envían como `existing_player_id`. Los ficheros se suben a `player-docs/<uid>/registro/…` y se guarda la **ruta**, no una URL pública; la firma se sube como PNG. Todo el alta (perfil, familia, registros, jugadores, roles y código de cuenta) se hace en **una sola llamada** a la RPC `complete_registration(_payload)` (M5), que es transaccional: si algo falla no queda nada a medias. Ya no se usa `set_self_registration_role`.
 
@@ -239,6 +249,7 @@ Consola de revisión de todos los `registrations`:
 - Vista previa de imágenes con enlace de descarga; la Ficha Federativa, al ser PDF, se muestra como tarjeta con enlace **"Abrir PDF"** (no se previsualiza como imagen).
 - Botones de aprobar/rechazar por documento, campo de **motivo de rechazo**, y acción **"Aprobar todos"** (que aprueba también la ficha federativa si hay PDF subido).
 - Muestra el estado de las autorizaciones firmadas.
+- **Documentos revisables por tipo (2026-12-21)**: `docFieldsFor` en `src/lib/docStatus.ts`. Adulto: foto, documento (delante y detrás), firma y ficha federativa. **Menor**: foto, documento (delante y detrás), aportados por la familia, y ficha federativa.
 
 ### 7.3 Gestión de pagos — `Payments.tsx`
 
@@ -350,6 +361,8 @@ Detalle de cada fuente:
 > **Actualización (2026-12-07).** Modos *elegir perfil*, *introducir PIN* y *crear PIN* (§5.3). Equipos de los hijos por id (sin coincidencias por nombre). La agenda muestra solo partidos programados desde hoy.
 
 > **Actualización (2026-12-21).** Título fijo **«Escoge tu avatar para entrar»**, con el código de cuenta debajo. Debajo de los avatares, **destacados**: avisos del club (anuncios **fijados** de la Cartelera) y **Plan semanal** con los partidos programados y los **entrenamientos** (convocatorias `training`) de la **semana en curso** (lunes a domingo, `weekRangeLocal` en `src/lib/dates.ts`) de todos los equipos de cada hijo (`players.team_id` + `player_teams`, cargados con `loadPlayerTeams`, compartido con «Calendarios») y de las convocatorias en que le han doblado.
+
+> **Actualización (2026-12-21, registro familiar).** El avatar del adulto muestra **su nombre** (`profiles.full_name`) y sus iniciales, con el texto «Adulto responsable · PIN». Si la familia aún no tiene PIN, el título pasa a «Bienvenido a vuestro espacio familiar», aparece el aviso para entrar en el avatar propio y crear el PIN, y los avatares de los hijos quedan desactivados hasta crearlo (§5.3).
 
 - Pantalla "¿Quién está viendo?" con el código de cuenta.
 - Tile de **Adultos Responsables** (abre teclado de **PIN OTP** de 4 dígitos).
@@ -502,7 +515,9 @@ Pantalla **"Configuración"** (nav admin, icono engranaje) para gestionar la **i
 
 Seguridad: la tabla `app_settings` y el bucket `branding` permiten **lectura a cualquiera** (`anon`+`authenticated`) pero **escritura solo al administrador** (RLS `app_settings_admin_write`, `branding_admin_insert/update/delete` comprobando `public.has_role(auth.uid(), 'admin')`). Respaldo: si aún no hay logo configurado o falla la lectura, se usa `DEFAULT_LOGO_URL` (el logo histórico), semilla también de `app_settings.logo_url` en la migración.
 
-### 7.22 Mi documentación — `MyDocuments.tsx` (family/senior/staff)
+### 7.22 Documentación — `MyDocuments.tsx` (family/senior/staff)
+
+> **Actualización (2026-12-21).** La sección se llama **«Documentación»** (menú, título y accesos de Inicio). Muestra una tarjeta por cada miembro: el adulto y **cada hijo/a**. De todos se puede **subir o sustituir la foto y el documento de identidad (delante y detrás)** mientras no estén aprobados por el club; del adulto, también la firma. Las fichas federativas siguen en el apartado de abajo. La escritura usa la política existente `registrations_update_own` y el trigger `registrations_guard` (ruta en la carpeta propia, vuelta a «en revisión», documento aprobado no modificable), así que **no hizo falta ninguna política nueva**. Documentos exigidos para el semáforo: **menor**, ficha federativa y, en cuanto se suben, su foto y su documento (muchos menores no tienen documento de identidad); el adulto, sin cambios. La documentación que gestiona el club en «Fichas jugadores» (§7.16-bis, columnas de `players`) es independiente de esta.
 
 Lista los registros del usuario (el suyo y los de sus hijos) con el estado de cada documento exigido (**sin aportar / en revisión / aprobado / rechazado**), el estado global y el motivo de rechazo. Permite subir o sustituir foto y documento de identidad, y volver a firmar. El fichero se sube a `player-docs/<uid>/documentos/…` y se guarda la ruta; la base de datos (trigger `registrations_guard`, M4) devuelve ese documento a «en revisión». Incluye debajo la **Ficha Federativa** (`FederativaDoc`).
 
@@ -588,7 +603,7 @@ Estas tablas están **versionadas en `supabase/migrations/`** desde el saneamien
 - `add_payment_receipt(_payment_id, _path)` — RPC `SECURITY DEFINER`: añade un justificante al historial y lo deja en revisión; en cuotas de temporada exige el tipo de cuota confirmado (§7.3).
 - `choose_payment_plan(_player_id, _season, _plan)` — RPC `SECURITY DEFINER`: la familia/senior confirma una vez el tipo de cuota; el admin lo cambia en cualquier momento, rehaciendo las cuotas pendientes (§7.3).
 - `set_player_dorsal(_player_id, _team_id, _dorsal)` — RPC `SECURITY DEFINER` que fija el dorsal de un jugador en un equipo (upsert en `player_teams`); solo admin/coach, con dorsal único por equipo.
-- `compute_family_reference_code()` + trigger `refresh_family_reference_code` — genera el código de familia «Nombre.A-AA» a partir del hijo mayor (§9).
+- `compute_family_reference_code()` + trigger `refresh_family_reference_code` — genera el código de familia «Nombre.A-AA» a partir del primer hijo inscrito (§9, §8.13).
 - `derive_age_category()` — deriva `U12` / `U14+` a partir de la categoría del equipo.
 - `user_can_access_team_channel()` — autoriza acceso a canales de chat (menores U12 sin chat de equipo; canales de rol `admins`/`coaches`/`staff`).
 - `chat_channel_open(kind, team_id)` — indica si un canal admite escritura ahora mismo (activo y `open`); ausencia de fila ⇒ `true`.
@@ -680,12 +695,29 @@ Se probó en un PostgreSQL 16 local con todas las migraciones anteriores: se apl
 
 Se aplica **pegándola en el editor SQL** de Supabase **al publicar el código**. Sin ella el código sigue funcionando, pero las convocatorias no se sincronizan y la tarjeta de avisos falla al activarse.
 
+### 8.13 Migración del registro familiar y la documentación de la familia (2026-12-21) — **pendiente de aplicar**
+
+`supabase/migrations/20261221160000_registro_familia_documentos.sql`, idempotente. **Requiere M1–M6 y las migraciones §8.10** (`20261221120000` y `20261221150000`) y se aplica **la última**, pegándola en el editor SQL de Supabase:
+- `_register_family_children`: acepta `photo_path`, `dni_front_path` y `dni_back_path` por menor (comprueba que la ruta empieza por `<uid>/`) y los guarda en `registrations.photo_url`, `dni_front_url` y `dni_back_url` del registro `minor`. Inserta los jugadores con `created_at = clock_timestamp()` para conservar el orden de inscripción dentro de la misma operación.
+- `compute_family_reference_code`: mismo formato «Nombre.A-AA» que fijó `20261221150000`, pero el identificador sale del **primer hijo inscrito** (`ORDER BY created_at, birth_date, id`), no del mayor. **Recalcula los códigos de todas las familias**, igual que hizo `20261221150000` (el club confirmó que aún no hay datos reales). Los códigos son solo de referencia: no cambian el usuario con el que se entra.
+- `has_adult_pin()`: indica si la familia del usuario ya tiene PIN, sin contar como intento.
+
+Se probó en un PostgreSQL 16 local tras aplicar todas las migraciones y M1–M6: se aplica dos veces sin errores. Se comprobaron estos casos:
+- se guardan los documentos de los hijos y se rechazan las rutas de otra carpeta;
+- el código sale del primer hijo, también con hijos ya dados de alta por el club;
+- `has_adult_pin` funciona antes y después de crear el PIN;
+- la familia sustituye un documento pendiente, pero no uno aprobado.
+
+Hasta aplicarla, el registro funciona, pero **no se guardan los documentos de los hijos** adjuntados en el paso 2 (la versión anterior de la función los ignora; se pueden subir después desde «Documentación»). Además, el selector de perfiles no puede saber si falta el PIN (sigue el flujo anterior). Hay que aplicarla al publicar el código.
+
 ---
 
 ## 9. Reglas de negocio destacadas
 
 - **Registro obligatorio**: sin registro de adulto, family/senior/staff no acceden al panel (§6.1).
-- **Identificador de cuenta** autogenerado **«Nombre.A-AA»** a partir del hijo/a mayor: primer nombre con la inicial en mayúscula y el resto en minúsculas, inicial del apellido en mayúscula y las dos últimas cifras del año de nacimiento, sin acentos (p. ej. `Luis.P-10`; si se repite, `Luis.P-10-2`). Los usuarios que crea el club siguen el mismo formato.
+- **Identificador de cuenta** autogenerado **«Nombre.A-AA»** a partir del **primer hijo/a inscrito**: primer nombre con la inicial en mayúscula y el resto en minúsculas, inicial del apellido en mayúscula y las dos últimas cifras del año de nacimiento, sin acentos (p. ej. `Luis.P-15`; si se repite, `Luis.P-15-2`; §8.13). Los usuarios que crea el club siguen el mismo formato.
+- **Registro familiar**: primero el adulto (datos, documentos, cesión de datos y firma), después los hijos (datos y documentos opcionales); al volver al espacio familiar hay que crear el PIN antes de entrar en ningún perfil (§7.1, §5.3).
+- **Documentación de toda la familia**: la familia aporta o sustituye la foto y el documento de cada miembro mientras el club no los haya aprobado (§7.22).
 - **Categoría U12**: los menores de categoría U12 **no** tienen chat de equipo; su comunicación pasa por el chat de familias con los adultos responsables (aplicado tanto en UI como en RLS).
 - **Prioridad de roles**: admin > coach > family > senior > staff (el *responsable* prevalece sobre *senior*/*staff* cuando coexisten).
 - **Jugador Senior**: un adulto +18 se registra como jugador de sí mismo (`players.user_id`) y ve su propia cuota, equipos y convocatorias.

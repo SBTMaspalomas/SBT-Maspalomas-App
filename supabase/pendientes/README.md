@@ -79,6 +79,28 @@ actualizan solas con su partido y notificaciones push de cambios de horario
 - Si más adelante se usa `supabase db push`, marcarla como aplicada con
   `supabase migration repair --status applied 20261221140000`.
 
+## ⏳ Cuarta migración pendiente de aplicar (2026-12-21): registro familiar
+
+`supabase/migrations/20261221160000_registro_familia_documentos.sql` — documentos
+de los hijos en el registro, identificador de la familia a partir del **primer
+hijo inscrito** (en lugar del mayor) y `has_adult_pin()` (detalle en
+`PRODUCT_SPEC.md` §8.13). **El código de la rama `claude/sharp-allen-cjp888`
+depende de ella.**
+
+- Requiere M1–M6, `20261221120000` y **`20261221150000`**: aplicarla **después
+  de esta última**, porque redefine `compute_family_reference_code` con su mismo
+  formato «Nombre.A-00». Si se aplicara antes, `20261221150000` volvería a sacar
+  el código del hijo mayor. Es **idempotente** y **recalcula los códigos de todas
+  las familias**, igual que `20261221150000`.
+- No depende de las de «Calendarios» ni de avisos.
+- Se aplica igual: **copia de seguridad**, pegar el fichero completo en el
+  **editor SQL** de Supabase y ejecutar.
+- Sin ella, el registro funciona, pero no se guardan los documentos de los hijos
+  adjuntados en el registro (se pueden subir después desde «Documentación») y el
+  espacio familiar no puede saber si falta crear el PIN.
+- Si más adelante se usa `supabase db push`, marcarla como aplicada con
+  `supabase migration repair --status applied 20261221160000`.
+
 Lo que sigue describe cómo se aplicaron M1–M6, como referencia.
 
 Explicación para no técnicos: [`GUIA_DECISIONES.md`](../../GUIA_DECISIONES.md).
