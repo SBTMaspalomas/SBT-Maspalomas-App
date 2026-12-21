@@ -38,7 +38,7 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 }
 
 // Cabeceras de seguridad para todas las respuestas del servidor. Se ponen aquí
-// (y no en vercel.json) para que valgan igual en Vercel, Cloudflare o Lovable.
+// (y no en vercel.json) para que valgan igual en Vercel o cualquier otro alojamiento.
 // La política de contenido (CSP) va en modo «solo informe»: el navegador avisa
 // en la consola de lo que bloquearía, pero no bloquea nada. Cuando se haya
 // comprobado en producción que no hay avisos, se puede pasar a modo estricto

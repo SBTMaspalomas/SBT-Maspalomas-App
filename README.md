@@ -3,12 +3,12 @@
 Aplicación web para la gestión del club de baloncesto SBT Maspalomas: registro
 federativo y documentación, equipos, partidos, convocatorias, asistencia, cuotas,
 chats y cartelera. Conectada a **Supabase** (autenticación, base de datos y
-almacenamiento) y publicada en **Vercel**. El proyecto está conectado a
-**Lovable**.
+almacenamiento) y publicada en **Vercel**. Se creó con Lovable, pero ya no
+depende de él.
 
-> ⚠️ **Rama `claude/magical-tesla-ndktb8`:** el código está adaptado a la base de
-> datos final. **No la pases a `main`** hasta aplicar las migraciones de
-> [`supabase/pendientes/`](./supabase/pendientes/README.md).
+> **Estado (2026-12-21):** base de datos final aplicada (migraciones M1–M6 de
+> [`supabase/pendientes/`](./supabase/pendientes/README.md)) y código publicado en
+> `main`. Pendiente: activar el login con Google en Supabase.
 
 ## Documentación
 
@@ -51,7 +51,7 @@ VITE_SUPABASE_URL=https://<proyecto>.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=<clave publishable/anon>
 ```
 
-`.env` está en el repositorio porque lo gestiona Lovable y **solo puede contener
+`.env` está en el repositorio (heredado de Lovable) y **solo puede contener
 valores públicos**. Nunca pongas ahí la clave `service_role`. Las variables
 `VITE_*` se incrustan en el build, así que el render en servidor no necesita
 variables adicionales en Vercel.
@@ -79,7 +79,7 @@ src/
 └── server.ts         # Entrada de servidor + cabeceras de seguridad
 supabase/
 ├── migrations/       # Migraciones aplicadas
-├── pendientes/       # Migraciones M1–M6 pendientes de aplicar
+├── pendientes/       # Migraciones M1–M6 (aplicadas el 2026-12-21 desde el editor SQL)
 └── functions/        # Edge Functions
 ```
 

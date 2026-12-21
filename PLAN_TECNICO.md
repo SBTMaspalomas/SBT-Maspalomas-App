@@ -265,7 +265,7 @@ README actualizado (estructura real, cómo desplegar, variables de entorno) y `P
 
 ### 5.1 Paso 0 — Confirmar el proyecto, inventario y copia de seguridad
 
-1. **Confirmar el proyecto correcto (D-03).** En el dashboard, comprobar que el proyecto `REF` es el que usa la app. Corregir `supabase/config.toml` → `project_id = "<REF>"` en un PR. Hoy pone `yudkyfqlcsvybzlbhwyn`, que **no** coincide.
+1. **Confirmar el proyecto correcto (D-03).** En el dashboard, comprobar que el proyecto `REF` es el que usa la app. Corregir `supabase/config.toml` → `project_id = "<REF>"` en un PR. ✅ Hecho el 2026-12-21: el proyecto real es `kiifznmcpyvalupdtnrq` (el que usa Vercel) y `config.toml` ya lo refleja.
 2. **Enlazar la CLI:** `bunx supabase link --project-ref <REF>`.
 3. **Copia de seguridad**, aunque los datos sean de prueba:
    ```bash

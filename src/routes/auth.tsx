@@ -1,7 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
 import { toLoginEmail } from "@/lib/username";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -120,18 +119,20 @@ function AuthPage() {
     setMode("login");
   };
 
+  // Google mediante el proveedor OAuth de Supabase (Authentication → Sign In /
+  // Providers → Google). El navegador sale a Google y vuelve a la raíz de la web,
+  // donde el cliente de Supabase recoge la sesión de la URL.
   const onGoogle = async () => {
     setLoading(true);
-    const res = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin,
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/` },
     });
-    if (res.error) {
+    if (error) {
+      console.error(error);
       setLoading(false);
       toast.error("No se pudo iniciar sesión con Google");
-      return;
     }
-    if (res.redirected) return;
-    navigate({ to: "/" });
   };
 
   return (

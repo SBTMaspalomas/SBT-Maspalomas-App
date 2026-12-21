@@ -5,14 +5,13 @@
 > el estado real del código (`PRODUCT_SPEC.md` + revisión de `src/` y
 > `supabase/migrations/`).
 >
-> Fecha de revisión: **2026-12-07** · Rama de trabajo: `claude/magical-tesla-ndktb8`
+> Fecha de revisión: **2026-12-21**
 >
-> **Novedad 2026-12-07:** el código se ha adaptado a la base de datos final
-> ([`PLAN_TECNICO.md`](./PLAN_TECNICO.md), fases 1, 2 y 4). Las migraciones M1–M6
-> están escritas pero **sin aplicar** en [`supabase/pendientes/`](./supabase/pendientes/README.md),
-> y esta rama no debe pasar a `main` hasta aplicarlas. Explicación no técnica y
-> alternativas: [`GUIA_DECISIONES.md`](./GUIA_DECISIONES.md). Ver §5 «Estado del
-> plan técnico».
+> **Novedad 2026-12-21:** base de datos final aplicada (M1–M6 de
+> [`supabase/pendientes/`](./supabase/pendientes/README.md)) y código publicado en
+> `main` (PR #29); dependencia de Lovable eliminada (PR #30). Explicación no
+> técnica y alternativas: [`GUIA_DECISIONES.md`](./GUIA_DECISIONES.md). Ver §5
+> «Estado del plan técnico».
 
 ---
 
@@ -197,7 +196,7 @@ esté estabilizado.
 | 2.2 Preset de Vercel | ✅ No requiere configuración: Nitro detecta Vercel automáticamente (comprobado 2026-12-21). |
 | 2.3 Pruebas E2E | ⏳ Requieren un proyecto de Supabase de pruebas. |
 | 2.5 Rutas por sección · 2.6 TanStack Query | ⏳ Pospuesto hasta aplicar la base de datos final (reorganización grande; mejor probar todo junto). |
-| Fase 3 — Base de datos (M1–M6) | ⏳ Escrita en `supabase/pendientes/`, **sin aplicar**. |
+| Fase 3 — Base de datos (M1–M6) | ✅ Aplicada el 2026-12-21 desde el editor SQL (no consta en el historial de migraciones de Supabase; ver `supabase/pendientes/README.md`). |
 | Fase 4 — Código que depende de la BD (4.1–4.7, 4.9–4.11) | ✅ Hecho (asumiendo M1–M6). |
 | 4.8 Importador Excel de partidos | ⏳ Falta un fichero de ejemplo (decisión P9). |
 | P6 Descuento por hermanos | ⏳ Falta la regla del club. |

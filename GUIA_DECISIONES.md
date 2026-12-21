@@ -26,7 +26,10 @@ La aplicación tiene dos partes:
 
 - **El programa** (pantallas, botones y formularios). Es lo que se ha cambiado ahora.
 - **La base de datos** (donde se guardan usuarios, jugadores, pagos y mensajes),
-  alojada en Supabase. **No se ha tocado**, porque así se pidió.
+  alojada en Supabase. Se actualizó el 21-12-2026 con los cambios M1 a M6.
+
+> ✅ **Estado (21-12-2026):** base de datos actualizada y programa nuevo
+> publicado. Lo que sigue explica por qué había que hacerlo en ese orden.
 
 El programa nuevo ya está preparado para la **base de datos definitiva**, pero
 esa base de datos todavía no existe: hay que aplicarle seis paquetes de cambios
@@ -41,8 +44,7 @@ que están escritos y listos en la carpeta `supabase/pendientes/` (M1 a M6).
 
 Por eso los cambios están en una **rama aparte** (`claude/magical-tesla-ndktb8`)
 y **no deben pasar a la rama principal (`main`)** hasta que se haya actualizado
-la base de datos. La rama principal es la que se publica sola en Vercel y se
-sincroniza con Lovable.
+la base de datos. La rama principal es la que se publica sola en Vercel.
 
 Las instrucciones paso a paso para la base de datos están en
 [`supabase/pendientes/README.md`](./supabase/pendientes/README.md) y, con todo
@@ -316,7 +318,7 @@ Cada ficha sigue el mismo formato:
   `content-security-policy-report-only` por `content-security-policy`, después
   de comprobar que no aparecen avisos en la consola.
 - **Por qué en `src/server.ts` y no en `vercel.json`:** así funcionan igual
-  en Vercel, en Lovable o en Cloudflare.
+  en Vercel o en cualquier otro alojamiento.
 
 ### Pruebas automáticas y comprobación en GitHub
 
@@ -326,24 +328,35 @@ Cada ficha sigue el mismo formato:
 - **Pendiente:** pruebas «de extremo a extremo» (simular a una familia
   registrándose). Necesitan un proyecto de Supabase **de pruebas** aparte.
 - **No incluido:** el detector de contraseñas filtradas (gitleaks), porque el
-  fichero `.env` del repositorio contiene la clave **pública** de Supabase (lo
-  gestiona Lovable) y daría falsas alarmas. Se puede añadir con una lista de
+  fichero `.env` del repositorio contiene la clave **pública** de Supabase y
+  daría falsas alarmas. Se puede añadir con una lista de
   excepciones. 🟢
 
 ### Limpieza
 
 - **Qué se ha hecho:** se han quitado los datos de demostración, 33 componentes
   de interfaz y 29 librerías que no se usaban.
-- **Si Lovable necesita alguno:** lo vuelve a añadir solo al usarlo.
+- **Si hace falta alguno:** se vuelve a añadir con `bunx shadcn add <componente>`.
+
+### Salida de Lovable (21-12-2026)
+
+- **Qué se ha hecho:** se ha quitado todo lo que dependía de Lovable: la
+  configuración de compilación (ahora es la estándar de Vite), las librerías y
+  ficheros suyos, el aviso de errores a su plataforma y las descargas desde su
+  repositorio privado de paquetes (todo viene ahora del registro público npm).
+- **Login con Google:** antes pasaba por un servicio de Lovable. Ahora va
+  directamente por Supabase. **Hay que activarlo en Supabase** (Authentication →
+  Sign In / Providers → Google) con unas credenciales de Google Cloud; hasta
+  entonces el botón da error y el resto de accesos funciona igual.
+- **Alternativa:** quitar el botón de Google y dejar solo email y contraseña. 🟢
 
 ### Fichero `.env`
 
-- Está en el repositorio porque Lovable lo gestiona así. Solo contiene valores
+- Está en el repositorio (heredado de Lovable). Solo contiene valores
   **públicos** (dirección del proyecto y clave pública). **Nunca** debe tener la
   clave `service_role`. Hay un ejemplo en `.env.example`.
-- ⚠️ El identificador de proyecto de `supabase/config.toml` **no coincide** con
-  el de `.env`. Antes de aplicar nada en la base de datos hay que confirmar cuál
-  es el proyecto real (paso 0 del plan técnico).
+- ✅ El identificador de proyecto de `supabase/config.toml` ya coincide con el de
+  `.env`: el proyecto real es `kiifznmcpyvalupdtnrq` (corregido el 21-12-2026).
 
 ---
 
@@ -365,20 +378,20 @@ Cada ficha sigue el mismo formato:
 
 En este orden:
 
-1. ☐ Confirmar el proyecto de Supabase correcto (ver aviso de `config.toml`).
-2. ☐ Copia de seguridad de la base de datos.
-3. ☐ Aplicar M1 a M5 (ver `supabase/pendientes/README.md`) y hacer las pruebas
-   de permisos del plan técnico (5.12).
+1. ✅ Confirmar el proyecto de Supabase correcto: `kiifznmcpyvalupdtnrq`.
+2. ✅ Copia de seguridad: no necesaria (solo había datos de prueba).
+3. ✅ Aplicar M1 a M5 (ver `supabase/pendientes/README.md`). ☐ Pruebas de
+   permisos del plan técnico (5.12).
 4. ☐ Configurar Supabase: correo obligatorio, longitud de contraseña, URLs y
    primer administrador (plan técnico 5.9).
-5. ☐ Desplegar la función de alta de familias y fijar `ALLOWED_ORIGIN`
+5. ✅ Desplegar la función de alta de familias y fijar `ALLOWED_ORIGIN`
    (plan técnico 5.11).
-6. ☐ Regenerar los tipos (plan técnico 5.10) y comprobar que no hay diferencias
-   importantes con los escritos a mano.
-7. ☐ Pasar esta rama a `main` **y a la vez** aplicar M6.
+6. ✅ Comprobar los tipos contra la base real (plan técnico 5.10).
+7. ✅ Pasar la rama a `main` (PR #29) y aplicar M6.
 8. ✅ Vercel: no hay que configurar nada; detecta el formato solo (plan técnico 2.2).
 9. ☐ Configurar en la app los datos de pago del club y el logo.
 10. ☐ Revisar la consola durante una semana y activar la CSP estricta.
+11. ☐ Activar el login con Google en Supabase (ver «Salida de Lovable»).
 
 ---
 
@@ -391,7 +404,7 @@ En este orden:
   cambiar cada dato. Es la seguridad de verdad; la pantalla solo «oculta».
 - **Rama:** una copia de trabajo del programa. `main` es la que se publica.
 - **Vercel:** el servicio que publica la web.
-- **Lovable:** el editor con el que se creó la app; se sincroniza con `main`.
+- **Lovable:** el editor con el que se creó la app. Desde diciembre de 2026 ya no se usa ni queda nada suyo en el código.
 - **Edge Function:** un pequeño programa que se ejecuta en Supabase con permisos
   especiales (la usamos para crear cuentas de familias).
 - **CSV:** fichero de tabla que abre Excel.
