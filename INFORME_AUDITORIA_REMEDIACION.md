@@ -51,7 +51,7 @@ Cuando el comportamiento correcto no estaba claro, elegimos la opción más segu
 2. Hacer una copia de seguridad y aplicar los cambios de base de datos preparados (M1 a M5).
 3. Ajustar la configuración de Supabase: confirmación de email obligatoria, direcciones de la web y primer administrador.
 4. Publicar la nueva versión del programa y aplicar a la vez el último cambio de base de datos (M6).
-5. Ajustar Vercel para que publique en su formato propio.
+5. Vercel: no hace falta ajustar nada; publica en su formato automáticamente (comprobado el 21-12-2026).
 6. Introducir en la app los datos de pago del club y el logo.
 
 **Importante:** la nueva versión no debe publicarse antes de actualizar la base de datos, porque el registro, los pagos y el PIN fallarían.
@@ -107,7 +107,7 @@ Estados: **Código** = corregido en la rama `claude/magical-tesla-ndktb8`. **M1�
 | D-03 | Alta | `config.toml` apunta a otro proyecto | Pendiente: confirmar el proyecto real |
 | D-04 | Alta | Datos de prueba dentro de migraciones de producción | Pendiente (checklist previo al lanzamiento) |
 | D-05 | Alta | Modelo de equipo duplicado (texto e identificador) | Código + M2 |
-| Q-02 | Alta | El build sale para Cloudflare, no para Vercel | Config (`NITRO_PRESET=vercel`) |
+| Q-02 | Alta | El build sale para Cloudflare, no para Vercel | Resuelto: en Vercel se detecta solo (comprobado el 21-12-2026) |
 | Q-03 | Alta | Uso masivo de `any` para saltarse los tipos | Código |
 | Q-04 | Alta | Sin pruebas | Código (22 unitarias); E2E pospuestas |
 | Q-05 | Alta | Documentación desactualizada | Código (documentación reescrita) |
@@ -227,7 +227,7 @@ La app queda operativa tras 11 pasos, en este orden. La regla clave: **no fusion
 - [ ] **7. Desplegar la Edge Function** `admin-provision-parents` y fijar el secreto `ALLOWED_ORIGIN` con el dominio de producción (plan §5.11).
 - [ ] **8. Regenerar los tipos** con `supabase gen types` y comparar con los escritos a mano; corregir diferencias antes de seguir (plan §5.10).
 - [ ] **9. Fusionar la rama en `main` y aplicar M6** en el mismo momento.
-- [ ] **10. Configurar Vercel:** `NITRO_PRESET=vercel`, y `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` para el render en servidor (plan §2.2).
+- [x] **10. Configurar Vercel:** no hace falta. Comprobado el 21-12-2026: Vercel genera su formato solo y no necesita variables adicionales (plan §2.2).
 - [ ] **11. Configurar la app:** datos de pago del club e imagen del logo en «Configuración»; importes de cuotas; emitir las cuotas de la temporada.
 
 ### Riesgos

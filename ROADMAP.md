@@ -194,7 +194,7 @@ esté estabilizado.
 |---|---|
 | Fase 1 — Correcciones de código (1.1–1.18) | ✅ Hecho en `claude/magical-tesla-ndktb8` (1.18 accesibilidad: hecho en formularios nuevos; quedan algunos antiguos). |
 | Fase 2 — Calidad (2.1 CI, 2.3 tests unitarios, 2.4 limpieza, cabeceras de seguridad) | ✅ Hecho. Cabeceras en `src/server.ts` en lugar de `vercel.json`. |
-| 2.2 Preset de Vercel | ⏳ Configuración en el panel de Vercel (`NITRO_PRESET=vercel`). |
+| 2.2 Preset de Vercel | ✅ No requiere configuración: Nitro detecta Vercel automáticamente (comprobado 2026-12-21). |
 | 2.3 Pruebas E2E | ⏳ Requieren un proyecto de Supabase de pruebas. |
 | 2.5 Rutas por sección · 2.6 TanStack Query | ⏳ Pospuesto hasta aplicar la base de datos final (reorganización grande; mejor probar todo junto). |
 | Fase 3 — Base de datos (M1–M6) | ⏳ Escrita en `supabase/pendientes/`, **sin aplicar**. |

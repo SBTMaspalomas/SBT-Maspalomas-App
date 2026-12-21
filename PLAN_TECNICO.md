@@ -210,10 +210,7 @@ Fase 2 (código, ya) ──┼──► Fase 3 (BD: M1 → M2 → M3 → M4 → 
 `.github/workflows/ci.yml`. En cada PR: `bun install --frozen-lockfile`, `tsc`, `lint`, `build` y los tests (2.3). Añadir **gitleaks** (escaneo de secretos) para detectar a tiempo una service key commiteada por error (S-18).
 
 ### 2.2 Despliegue en Vercel con el preset correcto — S · Q-02
-1. En Vercel → Deployments → abrir el último build → buscar en el log `preset`. Si dice `cloudflare-module`, el despliegue no está usando el preset de Vercel.
-2. Vercel → Project Settings → Environment Variables: añadir **`NITRO_PRESET=vercel`**. Nitro respeta esa variable, así que no hay que tocar `vite.config.ts` (gestionado por Lovable).
-3. En la misma pantalla, comprobar que existen `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` y, **para SSR**, `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` (`client.ts` las lee en el servidor; `/auth` se renderiza en servidor y lee el logo).
-4. Volver a desplegar. El log debe mostrar el preset `vercel` y `/auth` debe cargar sin errores 500.
+> **Actualización 2026-12-21: no requiere configuración.** La configuración de Lovable solo usa Cloudflare como preset *por defecto* (`defaultPreset`); en Vercel, Nitro detecta el proveedor y genera el preset `vercel` automáticamente (comprobado simulando el entorno de Vercel: salida `.vercel/output` con `"preset": "vercel"`; las vistas previas de la rama despliegan correctamente). Tampoco hacen falta `SUPABASE_URL` ni `SUPABASE_PUBLISHABLE_KEY`: `client.ts` usa las `VITE_*`, que se incrustan en el build desde `.env`, y los helpers de servidor (`client.server.ts`, `auth-middleware.ts`) no se usan. `NITRO_PRESET=vercel` solo sería necesario si un build de Vercel mostrara `cloudflare-module` en el log.
 5. **Cabeceras de seguridad (S-19)**: añadir `vercel.json` con `headers` para todas las rutas:
    - `Content-Security-Policy` con `default-src 'self'`, `connect-src` y `img-src` de `https://<ref>.supabase.co wss://<ref>.supabase.co`, más los dominios de autenticación de Lovable/Google que use el login, y `frame-ancestors 'none'`.
    - `Referrer-Policy: strict-origin-when-cross-origin`.

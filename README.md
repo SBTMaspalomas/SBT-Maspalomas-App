@@ -52,15 +52,15 @@ VITE_SUPABASE_PUBLISHABLE_KEY=<clave publishable/anon>
 ```
 
 `.env` está en el repositorio porque lo gestiona Lovable y **solo puede contener
-valores públicos**. Nunca pongas ahí la clave `service_role`. Para el render en
-servidor (SSR) hacen falta también `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY`
-en Vercel.
+valores públicos**. Nunca pongas ahí la clave `service_role`. Las variables
+`VITE_*` se incrustan en el build, así que el render en servidor no necesita
+variables adicionales en Vercel.
 
 ## Despliegue
 
-Vercel despliega automáticamente desde GitHub. En el proyecto de Vercel hay que
-fijar `NITRO_PRESET=vercel` (ver PLAN_TECNICO 2.2). Las cabeceras de seguridad
-se añaden en `src/server.ts`.
+Vercel despliega automáticamente desde GitHub. No hay que configurar el preset:
+Nitro detecta Vercel y genera su formato (ver PLAN_TECNICO 2.2). Las cabeceras de
+seguridad se añaden en `src/server.ts`.
 
 La Edge Function `supabase/functions/admin-provision-parents` se despliega con la
 CLI de Supabase y usa el secreto opcional `ALLOWED_ORIGIN` (PLAN_TECNICO 5.11).

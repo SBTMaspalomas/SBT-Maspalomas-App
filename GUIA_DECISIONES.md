@@ -376,7 +376,7 @@ En este orden:
 6. ☐ Regenerar los tipos (plan técnico 5.10) y comprobar que no hay diferencias
    importantes con los escritos a mano.
 7. ☐ Pasar esta rama a `main` **y a la vez** aplicar M6.
-8. ☐ En Vercel: `NITRO_PRESET=vercel` y variables de entorno (plan técnico 2.2).
+8. ✅ Vercel: no hay que configurar nada; detecta el formato solo (plan técnico 2.2).
 9. ☐ Configurar en la app los datos de pago del club y el logo.
 10. ☐ Revisar la consola durante una semana y activar la CSP estricta.
 
