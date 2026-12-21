@@ -11,7 +11,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Shirt, Plane } from "lucide-react";
+import { Plane } from "lucide-react";
+import { TankTopIcon } from "./TankTopIcon";
 
 interface TeamRow {
   id: string;
@@ -201,7 +202,7 @@ export function EquipmentSizes({ playerId }: { playerId?: string } = {}) {
           <Card key={player.id}>
             <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
               <CardTitle className="flex items-center gap-2 text-base">
-                <Shirt className="h-4 w-4 text-muted-foreground" />
+                <TankTopIcon className="h-4 w-4 text-muted-foreground" />
                 {player.full_name}
               </CardTitle>
               {travels && (

@@ -17,6 +17,18 @@ export function todayLocalISO(): string {
   return localISODate(new Date());
 }
 
+/**
+ * Semana (de lunes a domingo, en hora local) que contiene la fecha indicada.
+ * Devuelve el primer y el último día en formato AAAA-MM-DD.
+ */
+export function weekRangeLocal(d: Date = new Date()): { start: string; end: string } {
+  const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7)); // getDay: 0 = domingo
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  return { start: localISODate(monday), end: localISODate(sunday) };
+}
+
 /** Edad cumplida en una fecha dada (por defecto, hoy). `birth` en AAAA-MM-DD. */
 export function ageOn(birth: string, on: Date = new Date()): number {
   const [y, m, d] = birth.split("-").map(Number);

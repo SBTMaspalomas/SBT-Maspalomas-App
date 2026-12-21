@@ -652,11 +652,19 @@ export function PaymentsParent({ playerId }: { playerId?: string } = {}) {
                   : `${payments.filter((p) => p.status !== "paid").length} por pagar`}
             </div>
           </div>
-          <div className="text-right">
-            <div className="text-xs text-muted-foreground">Pagado / pendiente</div>
-            <div className="text-lg font-bold">
-              <span className="text-green-500">{euros(paidAmount)}</span> /{" "}
-              <span className="text-orange-500">{euros(pendingAmount)}</span>
+          <div className="space-y-1 text-right">
+            <div>
+              <div className="text-xs text-muted-foreground">Importe pendiente</div>
+              <div className="text-lg font-bold text-orange-500">{euros(pendingAmount)}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">Importe total</div>
+              <div className="text-sm font-semibold">
+                {euros(paidAmount + pendingAmount)}
+                <span className="ml-1 text-xs font-normal text-green-500">
+                  ({euros(paidAmount)} pagado)
+                </span>
+              </div>
             </div>
           </div>
         </div>
