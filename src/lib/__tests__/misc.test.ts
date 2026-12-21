@@ -38,6 +38,27 @@ describe("importación de jugadores (CSV)", () => {
     expect(res.rows[1].errors.length).toBeGreaterThan(0);
   });
 
+  it("lee el dorsal opcional y valida equipo, rango y repeticiones", () => {
+    const res = parsePlayersCsv(
+      [
+        "nombre,apellidos,fecha_nacimiento,equipo,dorsal",
+        "Ana,Ruiz,2012-01-01,Infantil A,7",
+        "Eva,Gil,2012-01-01,Infantil A,",
+        "Leo,Sanz,2012-01-01,,5",
+        "Max,Paz,2012-01-01,Infantil A,abc",
+        "Sol,Rey,2012-01-01,infantil a,7",
+      ].join("\n"),
+    );
+    const [ana, eva, leo, max, sol] = res.rows;
+    expect(ana.dorsal).toBe(7);
+    expect(ana.errors).toEqual([]);
+    expect(eva.dorsal).toBeNull();
+    expect(eva.errors).toEqual([]);
+    expect(leo.errors).toContain("El dorsal necesita un equipo");
+    expect(max.errors[0]).toMatch(/Dorsal no válido/);
+    expect(sol.errors[0]).toMatch(/repetido/);
+  });
+
   it("falla si falta una columna obligatoria", () => {
     expect(parsePlayersCsv("nombre\nJuan").fatal).toMatch(/apellidos/);
   });

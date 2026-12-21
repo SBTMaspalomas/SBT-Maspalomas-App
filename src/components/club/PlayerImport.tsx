@@ -66,14 +66,18 @@ interface ExistingPlayer {
 export function PlayerImport({ onChanged }: { onChanged?: () => void } = {}) {
   const [teams, setTeams] = useState<TeamRow[]>([]);
   const [existing, setExisting] = useState<ExistingPlayer[]>([]);
+  // Dorsales ya ocupados, como clave `${team_id}#${dorsal}`.
+  const [takenDorsals, setTakenDorsals] = useState<Set<string>>(new Set());
 
   const loadRefs = useCallback(async () => {
-    const [{ data: t }, { data: p }] = await Promise.all([
+    const [{ data: t }, { data: p }, { data: pt }] = await Promise.all([
       supabase.from("teams").select("id, name, category").order("name"),
       supabase.from("players").select("id, full_name, id_document_number"),
+      supabase.from("player_teams").select("team_id, dorsal").not("dorsal", "is", null),
     ]);
     setTeams((t ?? []) as TeamRow[]);
     setExisting((p ?? []) as ExistingPlayer[]);
+    setTakenDorsals(new Set((pt ?? []).map((r) => `${r.team_id}#${r.dorsal}`)));
   }, []);
 
   useEffect(() => {
@@ -112,7 +116,12 @@ export function PlayerImport({ onChanged }: { onChanged?: () => void } = {}) {
           <ManualAdd teams={teams} onDone={refresh} />
         </TabsContent>
         <TabsContent value="csv" className="mt-4">
-          <CsvImport teams={teams} existing={existing} onDone={refresh} />
+          <CsvImport
+            teams={teams}
+            existing={existing}
+            takenDorsals={takenDorsals}
+            onDone={refresh}
+          />
         </TabsContent>
         <TabsContent value="fotos" className="mt-4">
           <PhotoZipImport onDone={refresh} />
@@ -339,6 +348,11 @@ function CsvStructureHelp({ teams }: { teams: TeamRow[] }) {
                 "No",
                 "Nombre exacto de un equipo existente (vincula al jugador en player_teams). Ver valores posibles abajo.",
               ],
+              [
+                "dorsal",
+                "No",
+                "Solo si el jugador ya tiene número (los nuevos lo dejan vacío). Necesita equipo; único dentro de cada equipo. Ej: 7",
+              ],
             ].map(([col, req, desc]) => (
               <tr key={col} className="border-t border-border/50">
                 <td className="py-1 pr-3 font-mono text-foreground">{col}</td>
@@ -394,10 +408,12 @@ function CsvStructureHelp({ teams }: { teams: TeamRow[] }) {
 function CsvImport({
   teams,
   existing,
+  takenDorsals,
   onDone,
 }: {
   teams: TeamRow[];
   existing: ExistingPlayer[];
+  takenDorsals: Set<string>;
   onDone: () => void;
 }) {
   const [rows, setRows] = useState<ParsedPlayerRow[] | null>(null);
@@ -423,8 +439,23 @@ function CsvImport({
     return m;
   }, [teams]);
 
+  /** Problemas del dorsal que dependen de los datos del club (no del propio CSV). */
+  const dorsalProblem = (row: ParsedPlayerRow): string | null => {
+    if (row.dorsal === null || !row.team) return null;
+    const team = teamByName.get(normalizeKey(row.team));
+    if (!team) return "El equipo no existe; no se puede asignar el dorsal";
+    if (takenDorsals.has(`${team.id}#${row.dorsal}`))
+      return `El dorsal ${row.dorsal} ya lo tiene otro jugador de ese equipo`;
+    return null;
+  };
+
+  const rowErrors = (row: ParsedPlayerRow): string[] => {
+    const extra = dorsalProblem(row);
+    return extra ? [...row.errors, extra] : row.errors;
+  };
+
   const classify = (row: ParsedPlayerRow): "error" | "duplicate" | "ok" => {
-    if (row.errors.length > 0) return "error";
+    if (rowErrors(row).length > 0) return "error";
     if (row.id_document_number && existingByDoc.has(normalizeKey(row.id_document_number)))
       return "duplicate";
     if (existingByName.has(normalizeKey(row.full_name))) return "duplicate";
@@ -444,7 +475,7 @@ function CsvImport({
     });
     return { ok, dup, err };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, existingByDoc, existingByName]);
+  }, [rows, existingByDoc, existingByName, teamByName, takenDorsals]);
 
   const onFile = async (file: File) => {
     setRows(null);
@@ -468,6 +499,7 @@ function CsvImport({
     setImporting(true);
     let inserted = 0;
     let failed = 0;
+    let dorsalFailed = 0;
     let firstError: unknown = null;
     try {
       for (const row of toInsert) {
@@ -498,9 +530,21 @@ function CsvImport({
           if (ptErr && ptErr.code !== "23505") {
             // No es crítico: el jugador ya está creado con su equipo principal.
           }
+          // Dorsal (opcional): por la misma función que la pantalla de Dorsales,
+          // que garantiza que sea único dentro del equipo.
+          if (row.dorsal !== null) {
+            const { error: dErr } = await supabase.rpc("set_player_dorsal", {
+              _player_id: data.id,
+              _team_id: team.id,
+              _dorsal: row.dorsal,
+            });
+            if (dErr) dorsalFailed++;
+          }
         }
       }
       if (inserted > 0) toast.success(`${inserted} jugador(es) importado(s)`);
+      if (dorsalFailed > 0)
+        toast.error(`${dorsalFailed} dorsal(es) no se pudieron asignar. Revísalos en «Dorsales».`);
       if (failed > 0)
         toast.error(
           `${failed} fila(s) fallaron al insertar. ${userMessage(firstError, "Revisa los datos.")}`,
@@ -565,12 +609,14 @@ function CsvImport({
                   <th className="p-2 font-medium">Nacimiento</th>
                   <th className="p-2 font-medium">Documento</th>
                   <th className="p-2 font-medium">Equipo</th>
+                  <th className="p-2 font-medium">Dorsal</th>
                   <th className="p-2 font-medium">Estado</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => {
                   const state = classify(r);
+                  const errors = rowErrors(r);
                   const teamMatch = r.team ? teamByName.get(normalizeKey(r.team)) : undefined;
                   return (
                     <tr key={r.line} className="border-t border-border/50">
@@ -594,12 +640,13 @@ function CsvImport({
                           "—"
                         )}
                       </td>
+                      <td className="p-2">{r.dorsal ?? "—"}</td>
                       <td className="p-2">
                         {state === "ok" && <span className="text-green-600">Nuevo</span>}
                         {state === "duplicate" && <span className="text-warning">Duplicado</span>}
                         {state === "error" && (
-                          <span className="text-destructive" title={r.errors.join("; ")}>
-                            {r.errors[0]}
+                          <span className="text-destructive" title={errors.join("; ")}>
+                            {errors[0]}
                           </span>
                         )}
                       </td>
