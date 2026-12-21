@@ -49,6 +49,8 @@ export interface JornadaEntry {
   venue: string;
   venueAddress: string;
   cancelled: boolean;
+  /** Fecha, hora o pabellón cambiados recientemente (aviso «Horario cambiado»). */
+  scheduleChanged: boolean;
 }
 
 export interface JornadaDay {
@@ -75,7 +77,14 @@ export function teamLabel(team: JornadaTeam | undefined, mode: TeamLabelMode): s
 export function buildJornada(
   matches: MatchRow[],
   teams: JornadaTeam[],
-  opts: { start: string; end: string; clubName: string; labelMode: TeamLabelMode },
+  opts: {
+    start: string;
+    end: string;
+    clubName: string;
+    labelMode: TeamLabelMode;
+    /** Partidos con cambio de horario reciente (ver `isRecentlyChanged` en calendar.ts). */
+    changedIds?: Set<string>;
+  },
 ): JornadaDay[] {
   const teamById = new Map(teams.map((t) => [t.id, t]));
   const days = new Map<string, JornadaEntry[]>();
@@ -94,6 +103,7 @@ export function buildJornada(
       venue: m.venue ?? "",
       venueAddress: m.venue_address ?? "",
       cancelled: m.status === "cancelled",
+      scheduleChanged: opts.changedIds?.has(m.id) ?? false,
     };
     const list = days.get(m.match_date);
     if (list) list.push(entry);
@@ -191,6 +201,8 @@ export interface JornadaPosterStyle {
   highlightHome: boolean;
   showLogo: boolean;
   showVenue: boolean;
+  /** Marca «CAMBIO HORARIO» bajo la hora de los partidos con cambio reciente. */
+  markChanges: boolean;
   teamLabel: TeamLabelMode;
 }
 
@@ -212,6 +224,7 @@ export const DEFAULT_JORNADA_STYLE: JornadaPosterStyle = {
   highlightHome: true,
   showLogo: true,
   showVenue: true,
+  markChanges: true,
   teamLabel: "category",
 };
 
@@ -255,7 +268,7 @@ export function parseJornadaStyle(raw: string | null | undefined): JornadaPoster
     const t = v.trim().slice(0, MAX_TEXT);
     return t || allowEmpty ? t : d[k];
   };
-  const bool = (k: "highlightHome" | "showLogo" | "showVenue") =>
+  const bool = (k: "highlightHome" | "showLogo" | "showVenue" | "markChanges") =>
     typeof obj[k] === "boolean" ? (obj[k] as boolean) : d[k];
 
   const style: JornadaPosterStyle = {
@@ -269,6 +282,7 @@ export function parseJornadaStyle(raw: string | null | undefined): JornadaPoster
     highlightHome: bool("highlightHome"),
     showLogo: bool("showLogo"),
     showVenue: bool("showVenue"),
+    markChanges: bool("markChanges"),
     teamLabel:
       obj.teamLabel === "name" || obj.teamLabel === "category" ? obj.teamLabel : d.teamLabel,
   };

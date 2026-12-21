@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { knownRoles, primaryRole, type Role } from "@/lib/roles";
+import { releasePushOnSignOut } from "@/lib/push";
 
 export interface FamilyChild {
   id: string;
@@ -246,6 +247,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = async () => {
     setActiveProfile(null);
+    // Este dispositivo deja de recibir los avisos de esta cuenta (máx. 3 s).
+    await releasePushOnSignOut();
     await supabase.auth.signOut();
   };
 

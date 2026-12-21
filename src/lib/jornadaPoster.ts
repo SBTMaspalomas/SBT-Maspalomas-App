@@ -181,10 +181,20 @@ function drawMatchRow(
   ctx.fillRect(0, y, W, ROW_H);
   ctx.textBaseline = "middle";
 
-  // Hora
+  // Hora (con «CAMBIO HORARIO» debajo si cambió hace poco)
   ctx.fillStyle = text;
   ctx.textAlign = "left";
-  ctx.fillText(fitText(ctx, style, e.time || "--:--", COL_TIME - 16, 30, true), PAD, mid);
+  const marked = style.markChanges && e.scheduleChanged && !e.cancelled;
+  ctx.fillText(
+    fitText(ctx, style, e.time || "--:--", COL_TIME - 16, 30, true),
+    PAD,
+    marked ? mid - 9 : mid,
+  );
+  if (marked) {
+    ctx.fillStyle = club;
+    ctx.fillText(fitText(ctx, style, "CAMBIO HORARIO", COL_TIME - 16, 13, true, 9), PAD, mid + 17);
+    ctx.fillStyle = text;
+  }
 
   // Equipo del club (categoría o nombre)
   let x = PAD + COL_TIME;

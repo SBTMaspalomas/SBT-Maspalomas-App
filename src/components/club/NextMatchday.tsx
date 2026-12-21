@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
+  AlertTriangle,
   CalendarRange,
   ChevronLeft,
   ChevronRight,
@@ -19,6 +20,7 @@ import { useLogoUrl } from "@/hooks/use-branding";
 import { useJornadaStyle } from "@/hooks/use-jornada-style";
 import { todayLocalISO } from "@/lib/dates";
 import { mapsUrl, type MatchRow } from "@/lib/matches";
+import { isRecentlyChanged } from "@/lib/calendar";
 import { downloadBlob } from "@/lib/download";
 import {
   buildJornada,
@@ -67,10 +69,23 @@ export function NextMatchday() {
     };
   }, []);
 
-  const { start, end } = jornadaWindow(todayLocalISO(), weekOffset);
+  const today = todayLocalISO();
+  const { start, end } = jornadaWindow(today, weekOffset);
+  // Partidos con fecha, hora o pabellón cambiados en los últimos días.
+  const changedIds = useMemo(() => {
+    const now = new Date();
+    return new Set(matches.filter((m) => isRecentlyChanged(m, now, today)).map((m) => m.id));
+  }, [matches, today]);
   const days = useMemo(
-    () => buildJornada(matches, teams, { start, end, clubName: style.clubName, labelMode: "name" }),
-    [matches, teams, start, end, style.clubName],
+    () =>
+      buildJornada(matches, teams, {
+        start,
+        end,
+        clubName: style.clubName,
+        labelMode: "name",
+        changedIds,
+      }),
+    [matches, teams, start, end, style.clubName, changedIds],
   );
   const total = days.reduce((n, d) => n + d.entries.length, 0);
 
@@ -151,6 +166,12 @@ export function NextMatchday() {
                           SUSPENDIDO
                         </span>
                       )}
+                      {e.scheduleChanged && !e.cancelled && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-semibold text-warning">
+                          <AlertTriangle className="h-3 w-3" />
+                          HORARIO CAMBIADO
+                        </span>
+                      )}
                     </div>
                     <div className={`font-semibold ${e.cancelled ? "line-through" : ""}`}>
                       {e.local} <span className="text-xs text-muted-foreground">-</span>{" "}
@@ -190,6 +211,7 @@ export function NextMatchday() {
           teams={teams}
           start={start}
           end={end}
+          changedIds={changedIds}
         />
       )}
     </div>
@@ -205,6 +227,7 @@ function ExportDialog({
   teams,
   start,
   end,
+  changedIds,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -213,6 +236,7 @@ function ExportDialog({
   teams: JornadaTeam[];
   start: string;
   end: string;
+  changedIds: Set<string>;
 }) {
   const { logoUrl } = useLogoUrl();
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
@@ -227,8 +251,9 @@ function ExportDialog({
         end,
         clubName: style.clubName,
         labelMode: style.teamLabel,
+        changedIds,
       }),
-    [matches, teams, start, end, style.clubName, style.teamLabel],
+    [matches, teams, start, end, style.clubName, style.teamLabel, changedIds],
   );
 
   // Equipos con partido en la ventana (para el filtro).

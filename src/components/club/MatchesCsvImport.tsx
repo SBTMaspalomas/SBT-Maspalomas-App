@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { AlertTriangle, Download, Info, Loader2, Upload } from "lucide-react";
 import { userMessage } from "@/lib/errors";
 import { downloadCsvText } from "@/lib/csvExport";
+import { notifyScheduleChanges } from "@/lib/push";
 import type { MatchRow } from "@/lib/matches";
 import {
   MATCH_CSV_TEMPLATE,
@@ -32,6 +33,12 @@ const COLUMN_HELP: [string, string, string][] = [
     "Nº oficial del partido (Cod. Partido). Si ya existe, el partido se actualiza en vez de duplicarse.",
   ],
   ["notas", "No", "Información adicional"],
+  ["competicion", "No", "INSULAR, AUTONOMICA u OTRA (para filtrar en Calendarios)"],
+  [
+    "provisional",
+    "No",
+    "SI o NO: horario pendiente de confirmar. Si se deja vacío, los partidos nuevos insulares quedan como provisionales y los existentes conservan su valor.",
+  ],
 ];
 
 /**
@@ -75,11 +82,15 @@ export function MatchesCsvImport({
 
   const runImport = async () => {
     if (!parsed || toApply === 0) return;
+    const byId = new Map(existing.map((m) => [m.id, m]));
     const payloads = parsed.rows.flatMap((row, i) => {
       const plan = plans[i];
-      return plan.kind === "insert" || plan.kind === "update"
-        ? [toMatchPayload(row, plan.teamId, parsed.present, userId)]
-        : [];
+      if (plan.kind === "insert") return [toMatchPayload(row, plan.teamId, parsed.present, userId)];
+      if (plan.kind === "update")
+        return [
+          toMatchPayload(row, plan.teamId, parsed.present, userId, byId.get(plan.existingId)),
+        ];
+      return [];
     });
     setImporting(true);
     try {
@@ -95,6 +106,12 @@ export function MatchesCsvImport({
         summary.update > 0 && `${summary.update} actualizado(s)`,
       ].filter(Boolean);
       toast.success(`Partidos importados: ${parts.join(", ")}`);
+      // Los partidos actualizados cuyo horario cambió se avisan al móvil (la
+      // función solo envía los cambios registrados aún no avisados).
+      const updatedIds = plans.flatMap((p) => (p.kind === "update" ? [p.existingId] : []));
+      notifyScheduleChanges(updatedIds).then((sent) => {
+        if (sent > 0) toast.info(`Aviso de cambios de horario enviado a ${sent} móvil(es)`);
+      });
       setParsed(null);
       onDone();
     } finally {
@@ -111,8 +128,9 @@ export function MatchesCsvImport({
         <p className="text-muted-foreground">
           La primera fila debe ser la cabecera. Separador: punto y coma (;) o coma (,). Si vuelves a
           importar un partido con el mismo <span className="font-mono">numero_acta</span>, se
-          actualiza (útil cuando la federación cambia horarios). Las columnas opcionales que no
-          incluyas no se modifican en los partidos existentes.
+          actualiza (útil cuando la federación cambia horarios): los cambios de fecha, hora o
+          pabellón quedan registrados y las familias ven el aviso «Horario cambiado». Las columnas
+          opcionales que no incluyas no se modifican en los partidos existentes.
         </p>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
