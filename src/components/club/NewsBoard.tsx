@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Pin, PinOff, Plus, Trash2, Megaphone } from "lucide-react";
 import { toast } from "sonner";
 import { userMessage } from "@/lib/errors";
+import { uniqueChannelName } from "@/lib/realtime";
 
 interface AnnouncementRow {
   id: string;
@@ -60,7 +61,7 @@ export function NewsBoard() {
   // publica, edita o borra un anuncio.
   useEffect(() => {
     const channel = supabase
-      .channel("announcements-board")
+      .channel(uniqueChannelName("announcements-board"))
       .on("postgres_changes", { event: "*", schema: "public", table: "announcements" }, () => {
         loadData();
       })

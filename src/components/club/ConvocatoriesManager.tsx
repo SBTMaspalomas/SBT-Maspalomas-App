@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { userMessage } from "@/lib/errors";
 import { todayLocalISO } from "@/lib/dates";
+import { uniqueChannelName } from "@/lib/realtime";
 import {
   Plus,
   Calendar,
@@ -151,7 +152,7 @@ export function ConvocatoriesManager() {
   useEffect(() => {
     if (!detailId) return;
     const channel = supabase
-      .channel(`convocatoria-${detailId}`)
+      .channel(uniqueChannelName(`convocatoria-${detailId}`))
       .on(
         "postgres_changes",
         {
