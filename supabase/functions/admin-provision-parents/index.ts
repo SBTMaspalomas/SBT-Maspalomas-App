@@ -21,35 +21,16 @@
 // (se borra el usuario y la familia recién creada) para no dejar cuentas
 // huérfanas sin familia.
 //
-// CORS: si la variable ALLOWED_ORIGIN está definida (una o varias URLs separadas
-// por comas, p. ej. "https://app.sbtmaspalomas.es"), solo esas webs pueden
-// llamar a la función desde el navegador. Si no está definida se acepta
-// cualquier origen (la función sigue exigiendo un administrador autenticado).
+// CORS: ver ../_shared/cors.ts (variable opcional ALLOWED_ORIGIN).
 // =============================================================================
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { corsFor } from "../_shared/cors.ts";
 
 // Debe coincidir EXACTAMENTE con SYNTHETIC_EMAIL_DOMAIN en src/lib/username.ts.
 const SYNTHETIC_DOMAIN = "sbtmaspalomas.local";
 // Límite por llamada, para no agotar el tiempo máximo de la función.
 const MAX_PER_CALL = 200;
-
-const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGIN") ?? "")
-  .split(",")
-  .map((o) => o.trim())
-  .filter(Boolean);
-
-function corsFor(req: Request): Record<string, string> {
-  const origin = req.headers.get("Origin") ?? "";
-  const allow =
-    ALLOWED_ORIGINS.length === 0 ? "*" : ALLOWED_ORIGINS.includes(origin) ? origin : "null";
-  return {
-    "Access-Control-Allow-Origin": allow,
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    Vary: "Origin",
-  };
-}
 
 interface ParentInput {
   /** Un jugador (forma antigua). */
@@ -61,16 +42,24 @@ interface ParentInput {
   familyId?: string;
 }
 
-// Slug ASCII apto para nombre de usuario (minúsculas, sin acentos ni símbolos).
-function slugify(input: string): string {
-  const base = (input || "")
+// Palabra en ASCII (sin acentos ni símbolos) para el nombre de usuario.
+function asciiWord(input: string): string {
+  return (input || "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ".")
-    .replace(/^\.+|\.+$/g, "")
-    .replace(/\.{2,}/g, ".");
-  return base || "familia";
+    .replace(/[^A-Za-z0-9]/g, "");
+}
+
+// Usuario con el formato del club «Nombre.A-AA» (el mismo que el código de
+// familia de compute_family_reference_code): primer nombre con la inicial en
+// mayúscula y el resto en minúsculas, inicial del primer apellido en mayúscula
+// y, si se conoce, el año de nacimiento con dos cifras.
+function usernameRoot(firstName: string, lastName: string, birthDate?: string | null): string {
+  const first = asciiWord(firstName.trim().split(/\s+/)[0] ?? "");
+  const name = first ? first[0].toUpperCase() + first.slice(1).toLowerCase() : "Familia";
+  const initial = asciiWord(lastName.trim())[0]?.toUpperCase() ?? "X";
+  const year = birthDate && /^\d{4}-/.test(birthDate) ? `-${birthDate.slice(2, 4)}` : "";
+  return `${name}.${initial}${year}`;
 }
 
 function randomPassword(len = 12): string {
@@ -84,10 +73,11 @@ function randomPassword(len = 12): string {
 }
 
 // deno-lint-ignore no-explicit-any
-async function uniqueUsername(admin: any, base: string): Promise<string> {
-  const root = slugify(base);
+async function uniqueUsername(admin: any, root: string): Promise<string> {
+  // La unicidad no distingue mayúsculas (índice lower(username)); `root` solo
+  // lleva letras, cifras, «.» y «-», así que ilike compara sin comodines.
   for (let attempt = 0; attempt < 50; attempt++) {
-    const candidate = attempt === 0 ? root : `${root}${attempt + 1}`;
+    const candidate = attempt === 0 ? root : `${root}-${attempt + 1}`;
     const { data, error } = await admin
       .from("profiles")
       .select("id")
@@ -97,7 +87,7 @@ async function uniqueUsername(admin: any, base: string): Promise<string> {
     if (!data) return candidate;
   }
   // Colisión extrema: sufijo aleatorio.
-  return `${root}${Math.floor(1000 + Math.random() * 9000)}`;
+  return `${root}-${Math.floor(1000 + Math.random() * 9000)}`;
 }
 
 Deno.serve(async (req) => {
@@ -166,7 +156,10 @@ Deno.serve(async (req) => {
         const childName = (p.childName ?? "").trim();
         const guardianName =
           (p.fullName ?? "").trim() || (childName ? `Tutor/a de ${childName}` : "Tutor/a");
-        const base = childName || guardianName;
+        // Usuario a partir del hijo/a mayor con fecha de nacimiento; si no hay
+        // jugadores, del nombre indicado (del menor o, en su defecto, del tutor).
+        const nameWords = (childName || (p.fullName ?? "")).trim().split(/\s+/);
+        let root = usernameRoot(nameWords[0] ?? "", nameWords[1] ?? "");
 
         // 4.0 Comprobaciones previas: la familia (indicada o la de los jugadores)
         //     no puede tener ya un adulto responsable, y todos los hermanos deben
@@ -175,7 +168,7 @@ Deno.serve(async (req) => {
         if (playerIds.length > 0) {
           const { data: rows, error: pErr } = await admin
             .from("players")
-            .select("id, family_id")
+            .select("id, family_id, first_name, last_name, full_name, birth_date")
             .in("id", playerIds);
           if (pErr) throw pErr;
           if ((rows ?? []).length !== playerIds.length) throw new Error("Algún jugador no existe");
@@ -188,6 +181,24 @@ Deno.serve(async (req) => {
           if (familyId && playersFamily && familyId !== playersFamily)
             throw new Error("La familia indicada no coincide con la de los jugadores");
           familyId = familyId ?? playersFamily;
+
+          type Row = {
+            first_name: string | null;
+            last_name: string | null;
+            full_name: string | null;
+            birth_date: string | null;
+          };
+          const eldest = ((rows ?? []) as Row[])
+            .filter((r) => r.birth_date)
+            .sort((a, b) => (a.birth_date! < b.birth_date! ? -1 : 1))[0];
+          if (eldest) {
+            const words = (eldest.full_name ?? "").trim().split(/\s+/);
+            root = usernameRoot(
+              eldest.first_name || words[0] || "",
+              eldest.last_name || words[1] || "",
+              eldest.birth_date,
+            );
+          }
         }
         if (familyId) {
           const { data: fam, error: fErr } = await admin
@@ -201,9 +212,10 @@ Deno.serve(async (req) => {
             throw new Error("Esta familia ya tiene un adulto responsable con cuenta");
         }
 
-        const username = await uniqueUsername(admin, base);
+        const username = await uniqueUsername(admin, root);
         const tempPassword = randomPassword(12);
-        const email = `${username}@${SYNTHETIC_DOMAIN}`;
+        // El login (src/lib/username.ts) pasa el usuario a minúsculas.
+        const email = `${username.toLowerCase()}@${SYNTHETIC_DOMAIN}`;
 
         // 4a. Crear el usuario de Auth (auto-confirmado, sin envío de correo).
         const { data: createdUser, error: cErr } = await admin.auth.admin.createUser({

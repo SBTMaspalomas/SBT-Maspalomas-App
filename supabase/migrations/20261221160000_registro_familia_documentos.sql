@@ -12,9 +12,11 @@
 --      PRIMER hijo inscrito, no del mayor.
 --   3. has_adult_pin(): saber si la familia ya creó su PIN sin gastar intentos.
 --
--- Aditiva e idempotente (solo CREATE OR REPLACE). Requiere M1–M6 y
--- 20261221120000_hijos_y_justificantes.sql. Se aplica pegándola en el editor SQL
--- de Supabase (ver supabase/pendientes/README.md).
+-- Aditiva e idempotente (se puede ejecutar más de una vez). Requiere M1–M6,
+-- 20261221120000_hijos_y_justificantes.sql y 20261221150000_codigo_y_plan_cuota.sql
+-- (se aplica DESPUÉS de esta última: redefine compute_family_reference_code con
+-- su mismo formato). Se aplica pegándola en el editor SQL de Supabase (ver
+-- supabase/pendientes/README.md).
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
@@ -87,23 +89,43 @@ REVOKE ALL ON FUNCTION public._register_family_children(uuid, uuid, uuid, jsonb,
 
 -- -----------------------------------------------------------------------------
 -- 2. Identificador de la familia: datos del PRIMER hijo inscrito (antes: el
---    mayor). Formato sin cambios: «Nombre.Inicial-AA» (+ «-2», «-3»… si se repite).
---    Solo se recalcula cuando cambia un jugador de la familia (trigger
---    players_refresh_reference_code, sin cambios).
+--    mayor). Mismo formato que fijó 20261221150000_codigo_y_plan_cuota
+--    («Nombre.A-AA», sin acentos ni símbolos); solo cambia el orden
+--    (created_at, que _register_family_children ya fija en orden de inscripción).
+--    Como en aquella migración, se recalculan TODOS los códigos (el club
+--    confirma que aún no hay datos reales); después solo se recalcula cuando
+--    cambia un jugador de la familia (trigger players_refresh_reference_code).
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.compute_family_reference_code(_family_id uuid)
 RETURNS text LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
-DECLARE base text; candidate text; n int := 1;
+DECLARE
+  _accents   constant text := 'ÁÀÄÂÃÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇáàäâãéèëêíìïîóòöôõúùüûñç';
+  _plain     constant text := 'AAAAAEEEEIIIIOOOOOUUUUNCaaaaaeeeeiiiiooooouuuunc';
+  _first     text;
+  _last      text;
+  _yy        text;
+  base       text;
+  candidate  text;
+  n          int := 1;
 BEGIN
-  SELECT COALESCE(p.first_name, split_part(p.full_name, ' ', 1)) || '.' ||
-         COALESCE(NULLIF(left(COALESCE(p.last_name, split_part(p.full_name, ' ', 2)), 1), ''), 'X') || '-' ||
+  SELECT (regexp_split_to_array(btrim(COALESCE(NULLIF(btrim(p.first_name), ''), p.full_name, '')), '\s+'))[1],
+         COALESCE(NULLIF(btrim(p.last_name), ''),
+                  (regexp_split_to_array(btrim(COALESCE(p.full_name, '')), '\s+'))[2]),
          to_char(p.birth_date, 'YY')
-    INTO base
+    INTO _first, _last, _yy
     FROM public.players p
    WHERE p.family_id = _family_id AND p.birth_date IS NOT NULL
    ORDER BY p.created_at, p.birth_date, p.id
    LIMIT 1;
-  IF base IS NULL THEN RETURN NULL; END IF;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+
+  _first := regexp_replace(translate(COALESCE(_first, ''), _accents, _plain), '[^A-Za-z0-9]', '', 'g');
+  _last  := regexp_replace(translate(COALESCE(_last,  ''), _accents, _plain), '[^A-Za-z0-9]', '', 'g');
+  IF _first = '' THEN _first := 'Familia'; END IF;
+
+  base := upper(left(_first, 1)) || lower(substr(_first, 2)) || '.'
+          || COALESCE(NULLIF(upper(left(_last, 1)), ''), 'X') || '-' || _yy;
+
   candidate := base;
   WHILE EXISTS (SELECT 1 FROM public.families_meta WHERE reference_code = candidate AND id <> _family_id) LOOP
     n := n + 1;
@@ -113,6 +135,20 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.compute_family_reference_code(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.compute_family_reference_code(uuid) TO service_role;
+
+-- Recalcular todos los códigos con el criterio nuevo (mismo procedimiento que
+-- 20261221150000: se vacían primero para que la numeración -2, -3… salga por
+-- antigüedad de la familia y el resultado sea igual si se vuelve a ejecutar).
+UPDATE public.families_meta SET reference_code = NULL WHERE reference_code IS NOT NULL;
+DO $$
+DECLARE f record;
+BEGIN
+  FOR f IN SELECT id FROM public.families_meta ORDER BY created_at, id LOOP
+    UPDATE public.families_meta
+       SET reference_code = public.compute_family_reference_code(f.id)
+     WHERE id = f.id;
+  END LOOP;
+END $$;
 
 -- -----------------------------------------------------------------------------
 -- 3. ¿Tiene ya PIN de adultos la familia del usuario? (no cuenta como intento).

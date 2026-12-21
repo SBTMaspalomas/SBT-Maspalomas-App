@@ -235,8 +235,11 @@ Cada ficha sigue el mismo formato:
 
 ### P9 · Importar partidos desde el Excel de la federación
 
-- **Qué hace ahora:** **no está hecho.** Los partidos se crean a mano en
-  «Partidos».
+- **Qué hace ahora:** los partidos se crean a mano o se **importan desde un
+  CSV** en «Calendarios» (antes «Partidos»; desde el 2026-12-21). Si se reimporta
+  un partido con el mismo nº de acta, se actualiza y el cambio de horario queda
+  apuntado y avisado a las familias. El Excel de la federación aún no se lee
+  directamente: hay que guardarlo como CSV.
 - **Por qué:** hace falta un fichero real de ejemplo para saber qué columnas
   trae. Programarlo «a ciegas» daría errores.
 - **Siguiente paso:** enviar un Excel de ejemplo. 🟡
@@ -373,7 +376,7 @@ Cada ficha sigue el mismo formato:
 | Direcciones propias para cada sección (que funcione «atrás» en el navegador) | Es una reorganización grande. Conviene hacerla con la base de datos ya actualizada, para probarlo todo a la vez. | Plan técnico 2.5. |
 | Caché compartida de datos (menos cargas repetidas) | Igual que la anterior. | Plan técnico 2.6. |
 | Pruebas de extremo a extremo | Necesitan un Supabase de pruebas. | Crear ese proyecto. |
-| Asociar cada etiqueta con su campo en todos los formularios antiguos (accesibilidad) | Hecho en los formularios nuevos; quedan algunos antiguos (Partidos, Importación). | Plan técnico 1.18. |
+| Asociar cada etiqueta con su campo en todos los formularios antiguos (accesibilidad) | Hecho en los formularios nuevos (incluido el de partidos de «Calendarios»); quedan algunos antiguos (Importación). | Plan técnico 1.18. |
 
 ---
 

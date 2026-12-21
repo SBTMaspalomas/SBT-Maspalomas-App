@@ -4,3 +4,9 @@ project_id = "kiifznmcpyvalupdtnrq"
 # anónimas en el gateway; la función además comprueba el rol admin del llamante.
 [functions.admin-provision-parents]
 verify_jwt = true
+
+# Notificaciones push de cambios de horario. verify_jwt rechaza llamadas
+# anónimas; la función además comprueba que el llamante es admin o entrenador
+# del equipo antes de avisar.
+[functions.push-notifications]
+verify_jwt = true

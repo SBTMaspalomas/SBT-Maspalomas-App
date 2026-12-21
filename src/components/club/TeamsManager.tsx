@@ -213,8 +213,8 @@ export function TeamsManager() {
                   <span className="text-sm">
                     <span className="font-medium">Equipo que viaja</span>
                     <span className="block text-xs text-muted-foreground">
-                      Añade el pack completo de ropa (chándal, polo, sudadera y mochila) al
-                      formulario de tallas de sus jugadores.
+                      Sus jugadores pueden indicar aparte la talla de la ropa de viaje (chándal,
+                      polo, sudadera y mochila), además de la talla general.
                     </span>
                   </span>
                 </label>

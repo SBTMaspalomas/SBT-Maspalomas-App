@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { useAuth, type FamilyChild } from "@/lib/auth-context";
 import { useMatches } from "@/hooks/use-matches";
+import { loadPlayerTeams } from "@/hooks/use-my-teams";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import {
@@ -431,8 +432,8 @@ function FamilyAgenda({ children }: { children: FamilyChild[] }) {
     let active = true;
     const ids = children.map((c) => c.id);
     (async () => {
-      const [ptRes, convRes, extraRes, annRes] = await Promise.all([
-        supabase.from("player_teams").select("player_id, team_id").in("player_id", ids),
+      const [byChild, convRes, extraRes, annRes] = await Promise.all([
+        loadPlayerTeams(ids),
         supabase
           .from("convocatorias")
           .select("id, team_id, date, time, location, type")
@@ -451,9 +452,6 @@ function FamilyAgenda({ children }: { children: FamilyChild[] }) {
           .limit(3),
       ]);
       if (!active) return;
-      const byChild = new Map<string, Set<string>>();
-      children.forEach((c) => byChild.set(c.id, new Set(c.team_id ? [c.team_id] : [])));
-      (ptRes.data ?? []).forEach((r) => byChild.get(r.player_id)?.add(r.team_id));
       setTeamsByChild(byChild);
 
       const doubled = new Map<string, string[]>(); // convocatoria → hijos doblados

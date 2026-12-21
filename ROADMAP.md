@@ -12,6 +12,20 @@
 > `main` (PR #29); dependencia de Lovable eliminada (PR #30). Explicación no
 > técnica y alternativas: [`GUIA_DECISIONES.md`](./GUIA_DECISIONES.md). Ver §5
 > «Estado del plan técnico».
+>
+> **Novedad 2026-12-21 (bis):** «Próxima jornada» y exportación del cartel de
+> partidos de la semana (Fase 1, punto 5).
+>
+> **Novedad 2026-12-21 (ter):** «Calendarios» (sustituye a «Partidos»): filtros por
+> equipo, hijo, fechas, competición y casa/fuera; vista por fecha o por equipo;
+> edición de partidos; horario provisional e historial de cambios con aviso a las
+> familias (Fase 1, punto 6). **Requiere aplicar la migración `20261221130000`.**
+>
+> **Novedad 2026-12-21 (quater):** convocatorias que se actualizan solas con su
+> partido, notificaciones push al móvil de los cambios de horario y marca
+> «Horario cambiado» en la Próxima jornada (Fase 1, punto 7). **Requiere aplicar
+> la migración `20261221140000`, desplegar la Edge Function `push-notifications` y
+> configurar sus claves.**
 
 ---
 
@@ -21,7 +35,8 @@ De los **10 bloques** descritos en el plan de inicio, **8 están implementados y
 funcionales** contra Supabase (incluidos, tras las Fases 2-5, la Ficha Federativa
 PDF, la asistencia persistida y las convocatorias completas), **2 lo están
 parcialmente** (el Módulo 6 —calendario/GesDeportiva— ya tiene tabla `matches`,
-creación manual y visualización real, y solo le falta el importador de Excel; y el
+creación manual, importación CSV y visualización real, y solo le falta leer el Excel
+de GesDeportiva directamente; y el
 Módulo 9 tiene dorsales+tallas pero falta la tienda/consola de pedidos).
 Las **2 fases "en reserva"** (Galería y Estadísticas) siguen como *"Próximamente"*.
 
@@ -32,7 +47,7 @@ Las **2 fases "en reserva"** (Galería y Estadísticas) siguen como *"Próximame
 | 3 | Flujo "Netflix" + FamilySelector + PIN + Código de referencia | ✅ Completo | — |
 | 4 | Admisión y Registro Federativo | ✅ Completo | — (Ficha Federativa PDF por jugador subida por el admin; foto, documento de identidad y tipo/número de documento en `players`) |
 | 5 | Asistencia y Retrasos | ✅ Completo | — (persistida en Supabase, tabla `attendance`) |
-| 6 | **Calendario e Importación Exprés (GesDeportiva)** | 🟡 Parcial | Tabla `matches` + RLS ✅, creación manual + Casa/Fuera real + visualización a todos los roles ✅; **falta** la importación de Excel con UPSERT por `match_number` (botón deshabilitado) |
+| 6 | **Calendario e Importación Exprés (GesDeportiva)** | 🟡 Parcial | Tabla `matches` + RLS ✅, creación manual + Casa/Fuera real + visualización a todos los roles ✅; importación **CSV** con UPSERT por `match_number` ✅ (2026-12-21); **falta** leer el Excel de GesDeportiva directamente |
 | 7 | Comunicaciones y Canales | ✅ Completo | — (pulir cartelera/tablón) |
 | 8 | Financiero (3 cuotas) | ✅ Completo | — |
 | 9 | **Equipaciones y Logística de Ropa** | 🟡 Parcial | Dorsales blindados ✅ y packs de viaje/tallas ✅; **falta** tienda + consola de pedidos a fábrica |
@@ -53,20 +68,27 @@ Las **2 fases "en reserva"** (Galería y Estadísticas) siguen como *"Próximame
 ### 🏀 Módulo 6 — Calendario e Importación Exprés (GesDeportiva) — *parcial (creación manual ✅)*
 
 Ya existe la **tabla `matches`** en Supabase (con RLS) y toda la app la lee de forma
-real: `PlayerView` (Jornada/Calendario), `MatchesManager` y `FamilyAgenda`,
+real: `PlayerView` (Jornada/Calendario), `Calendars` («Calendarios», antes `MatchesManager`), el inicio de familias y `FamilyAgenda`,
 con orden federativo Local–Visitante, indicador CASA/FUERA y botón a Google Maps del
 pabellón (hooks `useMatches` + helpers `lib/matches.ts`). El *demo store* ya no guarda
 partidos.
 
 - ✅ **Tabla `matches`** con **`match_number` (nº oficial federativo)** preparado como clave del UPSERT (índice único parcial), `is_home`, fase, fecha/hora, `team_id`, pabellón + dirección.
-- ✅ **Creación manual** de partidos por admin/coach (`MatchesManager`), con el equipo del coach limitado a sus `coach_teams`.
+- ✅ **Creación y edición manual** de partidos por admin/coach (`MatchFormDialog`, desde «Calendarios»), con el coach limitado a sus `coach_teams` (también en la BD: `can_manage_team`).
+- ✅ **Calendarios segmentados** (2026-12-21): filtros por equipo(s), hijo/a, fechas, competición (Insular/Autonómica/Otra) y casa/fuera, agrupación por fecha o por equipo, filtros recordados por perfil; la familia ve por defecto solo los partidos de sus hijos (también en su inicio).
+- ✅ **Cambios de horario** (2026-12-21): marca de horario provisional e historial automático (`match_schedule_changes`) de cada cambio de fecha, hora o pabellón, manual o por reimportación CSV, con aviso «Horario cambiado · antes: …» a las familias.
+- ✅ **Convocatoria vinculada sincronizada** (2026-12-21): al cambiar el horario del partido, la convocatoria se mueve sola (conserva la hora de quedada y el punto de encuentro propios).
+- ✅ **Notificación push al móvil** del cambio de horario (2026-12-21) a familias, jugadores y entrenadores del equipo que la activen. En iPhone requiere añadir la app a la pantalla de inicio.
+- ✅ **«Horario cambiado» en la Próxima jornada** y en su cartel (2026-12-21).
+- ⏳ **Avisos por email** como alternativa para quien no active las notificaciones (no solicitado aún).
 - ✅ **Visualización "sagrada"**: orden federativo `Local – Visitante`, indicador **CASA** (color corporativo) / **FUERA**, y **pabellón como enlace a Google Maps**.
-- ⏳ **Importación del Excel semanal** del club (UPSERT por `match_number` para actualizar horarios provisionales o insertar nuevas fases): **pendiente**; el botón "Importar Excel" existe pero está **deshabilitado**.
+- ✅ **Importación CSV** de partidos (2026-12-21, `MatchesCsvImport.tsx` + `src/lib/matchesCsv.ts`): previsualización por fila y UPSERT por `match_number`, que actualiza horarios provisionales o inserta nuevas fases sin duplicar.
+- ⏳ **Lectura directa del Excel** de GesDeportiva: pendiente de un fichero de ejemplo (P9); mientras, se exporta a CSV.
 
 ### 👕 Módulo 9 — Equipaciones y Logística de Ropa — *parcial (dorsales + tallas ✅)*
 
 - ✅ **Dorsales blindados**: `player_teams.dorsal` con **índice único por `team_id`**, fijado por el entrenador en `DorsalManager.tsx` vía RPC `set_player_dorsal`. Las familias no eligen número.
-- ✅ **Packs de viaje automáticos**: `teams.travels` marca el nivel del equipo; `EquipmentSizes.tsx` muestra solo la equipación reversible (liga local) o el pack completo (chándal, polo, sudadera, mochila) para equipos que viajan. Tallas en `equipment_sizes`.
+- ✅ **Packs de viaje automáticos**: `teams.travels` marca el nivel del equipo; `EquipmentSizes.tsx` pide una única talla general y, para equipos que viajan, permite consultar y cambiar aparte la ropa de viaje (chándal, polo, sudadera, mochila). Tallas en `equipment_sizes`.
 - ⏳ **Tienda y pedido a fábrica**: catálogo de reposición/merchandising + **consola de pedidos** del admin con **exportación a Excel** — *pendiente* (fuera del alcance actual).
 
 ### 📝 Módulo 4 — Ficha Federativa PDF — ✅ *implementado*
@@ -124,12 +146,15 @@ Base sana antes de construir módulos nuevos.
 3. ✅ Convocatorias ya usan `useAuth` (`created_by = user.id`, `player_id` del
    perfil activo); no quedaban placeholders `current_user_id`/`current_player_id`.
 
-### Fase 1 — Calendario e Importación GesDeportiva (Módulo 6) · *alta prioridad* — 🟡 **Parcial** (creación manual ✅; importador pendiente)
+### Fase 1 — Calendario e Importación GesDeportiva (Módulo 6) · *alta prioridad* — 🟡 **Parcial** (creación manual ✅; importación CSV ✅; Excel directo pendiente)
 Es el núcleo deportivo del que dependen Convocatorias, Jornada y Cartelera.
 1. ✅ Tabla `matches` (con `match_number` único parcial preparado para el UPSERT, fase, `is_home`, fecha/hora, `team_id`, pabellón + dirección) + RLS + seed de partidos de ejemplo (migración `20260723100000_matches.sql`).
-2. ⏳ Importador de Excel semanal (arrastrar y soltar) con lógica **UPSERT por `match_number`** — **pendiente**; el botón "Importar Excel" existe en `MatchesManager` pero está **deshabilitado**.
-3. ✅ Creación manual de partidos (admin/coach en `MatchesManager`) y visualización real conectada a la tabla: `PlayerView` (Jornada + Calendario), `MatchesManager` y `FamilyAgenda`, con orden federativo Local–Visitante, indicador CASA/FUERA y botón a Google Maps del pabellón (hooks `useMatches` + helpers `lib/matches.ts`).
+2. ✅ Importador **CSV** con lógica **UPSERT por `match_number`** (botón «Importar CSV», hoy en «Calendarios», 2026-12-21; columnas opcionales `competicion` y `provisional`). ⏳ Falta leer el Excel de GesDeportiva sin convertirlo (P9).
+3. ✅ Creación manual de partidos (admin/coach; hoy en «Calendarios») y visualización real conectada a la tabla: `PlayerView` (Jornada + Calendario), «Calendarios» y `FamilyAgenda`, con orden federativo Local–Visitante, indicador CASA/FUERA y botón a Google Maps del pabellón (hooks `useMatches` + helpers `lib/matches.ts`).
 4. ✅ Retirado `matches` del *demo store* (`clubStore`): el tipo `Match` y el slice `matches` ya no existen; todo se lee de Supabase.
+5. ✅ **«Próxima jornada»** automática (partidos del club en los próximos 7 días) y **cartel «Partidos de la semana» exportable en PNG** por admin/coach, con estilo editable por el admin en «Configuración» (`NextMatchday`, `src/lib/jornada.ts`, `src/lib/jornadaPoster.ts`; 2026-12-21; PRODUCT_SPEC §7.24).
+6. ✅ **«Calendarios»** (2026-12-21; PRODUCT_SPEC §7.19, §8.11): filtros y agrupación, partidos de los hijos en el espacio de la familia, edición por admin/coach, competición, horario provisional e historial de cambios con avisos. **Requiere aplicar la migración `20261221130000_calendarios.sql`.**
+7. ✅ **Avisos de cambio de horario** (2026-12-21; PRODUCT_SPEC §7.7, §7.24, §7.25, §8.12): convocatorias sincronizadas con su partido, notificaciones push al móvil y marca en la Próxima jornada. **Requiere la migración `20261221140000_avisos_horario.sql` y desplegar `push-notifications` con sus claves VAPID.**
 
 ### Fase 2 — Convocatorias completas (Módulo 10) · *alta* — ✅ **Completada**
 1. ✅ Vincular convocatoria de partido a un `match` (`convocatorias.match_id`, requiere M3).
@@ -198,7 +223,7 @@ esté estabilizado.
 | 2.5 Rutas por sección · 2.6 TanStack Query | ⏳ Pospuesto hasta aplicar la base de datos final (reorganización grande; mejor probar todo junto). |
 | Fase 3 — Base de datos (M1–M6) | ✅ Aplicada el 2026-12-21 desde el editor SQL (no consta en el historial de migraciones de Supabase; ver `supabase/pendientes/README.md`). |
 | Fase 4 — Código que depende de la BD (4.1–4.7, 4.9–4.11) | ✅ Hecho (asumiendo M1–M6). |
-| 4.8 Importador Excel de partidos | ⏳ Falta un fichero de ejemplo (decisión P9). |
+| 4.8 Importador Excel de partidos | 🟡 Importación **CSV** hecha (2026-12-21, UPSERT por `match_number`); el Excel directo sigue esperando un fichero de ejemplo (decisión P9). |
 | P6 Descuento por hermanos | ⏳ Falta la regla del club. |
 
 ---
@@ -215,7 +240,7 @@ detalle técnico en [`PRODUCT_SPEC.md`](./PRODUCT_SPEC.md).
 | 2b | CSV: dorsal opcional | ✅ Columna `dorsal` (§7.16-ter) |
 | 3 | Menú admin alineado a la izquierda | ✅ El menú ya lo está. ⏳ Falta que el club concrete si se refiere a otros títulos. |
 | 4 | Chats que no envían/reciben | ✅ Arreglado el fallo de suscripción en tiempo real (§7.12). ⏳ Falta confirmarlo con la base de datos real. |
-| 5 | Identificador «Nombre.A-00» | ✅ El club decidió que sale del **primer hijo inscrito** (formato `Nombre.Inicial-AA`; §8.11). No afecta al usuario con el que se entra. **Requiere aplicar la migración `20261221130000`.** |
+| 5 | Identificador «Nombre.A-00» | ✅ Código de familia y usuarios nuevos creados por el club con ese formato (§9, §7.20). El club decidió después que el código sale del **primer hijo inscrito**, no del mayor (§8.13). Se recalculan todos los códigos. **Requiere aplicar las migraciones `20261221150000` y `20261221160000`, en ese orden.** |
 | 6 | Registro con nombre y apellidos, datos precargados | ✅ |
 | 7a | «Escoge tu avatar para entrar» | ✅ |
 | 7b | PIN con foco automático y oculto | ✅ |
@@ -223,9 +248,9 @@ detalle técnico en [`PRODUCT_SPEC.md`](./PRODUCT_SPEC.md).
 | 7d | Destacados semanales bajo los avatares | ✅ Partidos y entrenamientos de la semana + avisos fijados (§7.10) |
 | 7e | Inicio de adultos sin accesos repetidos; avisos sin revisar | ✅ (§6.3) |
 | 7f / 7h | «Talla equipación» / «Guardar talla» | ✅ |
-| 7g | Una única talla general | ⏳ **Decisión del club**: qué hacer con las tallas de chándal, polo, sudadera y mochila de los equipos que viajan. |
+| 7g | Una única talla general | ✅ Una sola «Talla»; la ropa de viaje de los equipos que viajan se puede consultar y cambiar como opcional (§7.18). |
 | 7i | Icono de camiseta de tirantes | ✅ |
-| 8a | Elegir tipo de cuota, confirmar y bloquear | ⏳ **Decisión del club**: cómo se presentan las cuotas antes de elegir y si la elección se puede cambiar después. |
+| 8a | Elegir tipo de cuota, confirmar y bloquear | ✅ La familia elige, ve el importe provisional y confirma; después solo el admin lo cambia, en cualquier momento (§7.3). **Requiere aplicar la migración `20261221150000`.** |
 | 8b | «Importe pendiente» / «Importe total» | ✅ |
 | 8c | Justificantes que no se pueden modificar | ✅ Historial `payment_receipts` (§7.3). **Requiere aplicar la migración `20261221120000`.** |
 | 8d | Tabla de cuotas (Fecha límite / Tres pagos / Pago único) | ✅ |
@@ -239,7 +264,7 @@ DNI de su hijo en el hueco del padre y no encontraba dónde corregirlo.
 |---|---|
 | Alta con usuario propio o con los datos del club (cambio de contraseña obligatorio) | ✅ Ya existía (§5.4, §5.5) |
 | Paso 1: datos del adulto, su documentación (DNI ×2), autorizaciones y «Continuar» | ✅ (§7.1). Se mantienen la foto (opcional) y la firma, que la base de datos exige. |
-| Paso 2: datos del hijo, sus documentos opcionales (foto y DNI ×2), otro hijo y «Volver» | ✅ (§7.1). **Requiere aplicar la migración `20261221130000`** para que se guarden los documentos de los hijos. |
-| Espacio familiar con el identificador del primer hijo y los avatares de todos (también el del adulto, con su nombre) | ✅ (§7.10, §8.11) |
+| Paso 2: datos del hijo, sus documentos opcionales (foto y DNI ×2), otro hijo y «Volver» | ✅ (§7.1). **Requiere aplicar la migración `20261221160000`** para que se guarden los documentos de los hijos. |
+| Espacio familiar con el identificador del primer hijo y los avatares de todos (también el del adulto, con su nombre) | ✅ (§7.10, §8.13) |
 | Crear el PIN en el avatar propio antes de seguir | ✅ (§5.3) |
 | Menú «Documentación» con los documentos de toda la familia, modificables hasta que el club los valide | ✅ (§7.22) |
