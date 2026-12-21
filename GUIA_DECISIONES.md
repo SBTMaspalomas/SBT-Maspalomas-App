@@ -26,7 +26,10 @@ La aplicación tiene dos partes:
 
 - **El programa** (pantallas, botones y formularios). Es lo que se ha cambiado ahora.
 - **La base de datos** (donde se guardan usuarios, jugadores, pagos y mensajes),
-  alojada en Supabase. **No se ha tocado**, porque así se pidió.
+  alojada en Supabase. Se actualizó el 21-12-2026 con los cambios M1 a M6.
+
+> ✅ **Estado (21-12-2026):** base de datos actualizada y programa nuevo
+> publicado. Lo que sigue explica por qué había que hacerlo en ese orden.
 
 El programa nuevo ya está preparado para la **base de datos definitiva**, pero
 esa base de datos todavía no existe: hay que aplicarle seis paquetes de cambios
@@ -352,9 +355,8 @@ Cada ficha sigue el mismo formato:
 - Está en el repositorio (heredado de Lovable). Solo contiene valores
   **públicos** (dirección del proyecto y clave pública). **Nunca** debe tener la
   clave `service_role`. Hay un ejemplo en `.env.example`.
-- ⚠️ El identificador de proyecto de `supabase/config.toml` **no coincide** con
-  el de `.env`. Antes de aplicar nada en la base de datos hay que confirmar cuál
-  es el proyecto real (paso 0 del plan técnico).
+- ✅ El identificador de proyecto de `supabase/config.toml` ya coincide con el de
+  `.env`: el proyecto real es `kiifznmcpyvalupdtnrq` (corregido el 21-12-2026).
 
 ---
 
@@ -376,20 +378,20 @@ Cada ficha sigue el mismo formato:
 
 En este orden:
 
-1. ☐ Confirmar el proyecto de Supabase correcto (ver aviso de `config.toml`).
-2. ☐ Copia de seguridad de la base de datos.
-3. ☐ Aplicar M1 a M5 (ver `supabase/pendientes/README.md`) y hacer las pruebas
-   de permisos del plan técnico (5.12).
+1. ✅ Confirmar el proyecto de Supabase correcto: `kiifznmcpyvalupdtnrq`.
+2. ✅ Copia de seguridad: no necesaria (solo había datos de prueba).
+3. ✅ Aplicar M1 a M5 (ver `supabase/pendientes/README.md`). ☐ Pruebas de
+   permisos del plan técnico (5.12).
 4. ☐ Configurar Supabase: correo obligatorio, longitud de contraseña, URLs y
    primer administrador (plan técnico 5.9).
-5. ☐ Desplegar la función de alta de familias y fijar `ALLOWED_ORIGIN`
+5. ✅ Desplegar la función de alta de familias y fijar `ALLOWED_ORIGIN`
    (plan técnico 5.11).
-6. ☐ Regenerar los tipos (plan técnico 5.10) y comprobar que no hay diferencias
-   importantes con los escritos a mano.
-7. ☐ Pasar esta rama a `main` **y a la vez** aplicar M6.
+6. ✅ Comprobar los tipos contra la base real (plan técnico 5.10).
+7. ✅ Pasar la rama a `main` (PR #29) y aplicar M6.
 8. ✅ Vercel: no hay que configurar nada; detecta el formato solo (plan técnico 2.2).
 9. ☐ Configurar en la app los datos de pago del club y el logo.
 10. ☐ Revisar la consola durante una semana y activar la CSP estricta.
+11. ☐ Activar el login con Google en Supabase (ver «Salida de Lovable»).
 
 ---
 

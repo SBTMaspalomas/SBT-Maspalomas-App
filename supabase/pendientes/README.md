@@ -1,17 +1,18 @@
-# Cambios de base de datos pendientes (M1–M6)
+# Cambios de base de datos M1–M6
 
-> **Estado (2026-12-21):** M1–M5 aplicadas en el proyecto `kiifznmcpyvalupdtnrq`
-> (el real; el `project_id` de `config.toml` está desactualizado), Edge Function
-> desplegada y tipos verificados contra la base real. **Falta M6**, que se aplica
-> justo después de publicar la rama en `main`.
-
-> ⚠️ **Estos ficheros NO se han aplicado.** Están aquí (y no en
-> `supabase/migrations/`) a propósito, para que `supabase db push` no los
-> aplique por accidente.
+> ✅ **Estado (2026-12-21): M1–M6 aplicadas** en el proyecto
+> `kiifznmcpyvalupdtnrq` (el real, ya fijado en `config.toml`) desde el editor SQL, con datos de prueba y sin copia previa.
+> Edge Function desplegada, tipos verificados contra la base real y código
+> publicado en `main` (PR #29).
 >
-> ⚠️ **No pases la rama `claude/magical-tesla-ndktb8` a `main` hasta aplicar
-> M1–M5.** El código de esa rama ya usa la base de datos final y fallaría con la
-> actual. M6 se aplica **a la vez** que se publica el código.
+> ⚠️ **No vuelvas a ejecutarlas.** M2 no es repetible. Como se aplicaron desde el
+> editor SQL, **no constan** en el historial de migraciones de Supabase: antes de
+> usar `supabase db push` contra este proyecto hay que llevar estos ficheros a
+> `supabase/migrations/` y marcarlos como aplicados con
+> `supabase migration repair --status applied <versión>`, o `db push` intentaría
+> aplicarlos otra vez.
+
+Lo que sigue describe cómo se aplicaron, como referencia.
 
 Explicación para no técnicos: [`GUIA_DECISIONES.md`](../../GUIA_DECISIONES.md).
 Detalle completo, pruebas y marcha atrás: [`PLAN_TECNICO.md`](../../PLAN_TECNICO.md),

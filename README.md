@@ -6,9 +6,9 @@ chats y cartelera. Conectada a **Supabase** (autenticación, base de datos y
 almacenamiento) y publicada en **Vercel**. Se creó con Lovable, pero ya no
 depende de él.
 
-> ⚠️ **Rama `claude/magical-tesla-ndktb8`:** el código está adaptado a la base de
-> datos final. **No la pases a `main`** hasta aplicar las migraciones de
-> [`supabase/pendientes/`](./supabase/pendientes/README.md).
+> **Estado (2026-12-21):** base de datos final aplicada (migraciones M1–M6 de
+> [`supabase/pendientes/`](./supabase/pendientes/README.md)) y código publicado en
+> `main`. Pendiente: activar el login con Google en Supabase.
 
 ## Documentación
 
@@ -79,7 +79,7 @@ src/
 └── server.ts         # Entrada de servidor + cabeceras de seguridad
 supabase/
 ├── migrations/       # Migraciones aplicadas
-├── pendientes/       # Migraciones M1–M6 pendientes de aplicar
+├── pendientes/       # Migraciones M1–M6 (aplicadas el 2026-12-21 desde el editor SQL)
 └── functions/        # Edge Functions
 ```
 

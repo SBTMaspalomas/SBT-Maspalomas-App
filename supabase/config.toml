@@ -1,4 +1,4 @@
-project_id = "yudkyfqlcsvybzlbhwyn"
+project_id = "kiifznmcpyvalupdtnrq"
 
 # Provisión de cuentas de familias por el admin. verify_jwt rechaza llamadas
 # anónimas en el gateway; la función además comprueba el rol admin del llamante.
