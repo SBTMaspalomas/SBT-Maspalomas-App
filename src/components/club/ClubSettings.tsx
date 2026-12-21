@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LogoSettings } from "./LogoSettings";
+import { JornadaPosterSettings } from "./JornadaPosterSettings";
 import { usePaymentInfo, savePaymentInfo, type PaymentInfo } from "@/hooks/use-club-settings";
 import { isValidSpanishIBAN, formatIBAN } from "@/lib/validation";
 import { userMessage } from "@/lib/errors";
@@ -102,6 +103,7 @@ export function ClubSettings() {
     <div className="space-y-4">
       <PaymentSettings />
       <LogoSettings />
+      <JornadaPosterSettings />
     </div>
   );
 }

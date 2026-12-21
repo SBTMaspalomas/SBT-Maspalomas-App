@@ -23,7 +23,10 @@ import { MyDocuments } from "@/components/club/MyDocuments";
 import { PlayerDocuments } from "@/components/club/PlayerDocuments";
 import { DorsalManager } from "@/components/club/DorsalManager";
 import { EquipmentSizes } from "@/components/club/EquipmentSizes";
-import { MatchesManager } from "@/components/club/MatchesManager";
+import { Calendars } from "@/components/club/Calendars";
+import { FamilyMatches } from "@/components/club/FamilyMatches";
+import { PushToggle } from "@/components/club/PushToggle";
+import { NextMatchday } from "@/components/club/NextMatchday";
 import { ClubSettings } from "@/components/club/ClubSettings";
 import { RegistrationRequests } from "@/components/club/RegistrationRequests";
 import { ChangePinCard } from "@/components/club/ChangePinCard";
@@ -45,6 +48,7 @@ import {
   Shirt,
   Hash,
   CalendarDays,
+  CalendarRange,
   IdCard,
   KeyRound,
   Settings,
@@ -60,7 +64,7 @@ export const Route = createFileRoute("/_authenticated/")({
       {
         name: "description",
         content:
-          "Aplicación del club SBT Maspalomas: registro y documentación, cuotas, convocatorias, asistencia, chats y cartelera.",
+          "Aplicación del club SBT Maspalomas: registro y documentación, calendarios, cuotas, convocatorias, asistencia, chats y cartelera.",
       },
     ],
   }),
@@ -83,7 +87,8 @@ type View =
   | "fichas"
   | "dorsales"
   | "tallas"
-  | "partidos"
+  | "calendarios"
+  | "jornada"
   | "cuentas"
   | "ajustes";
 
@@ -104,9 +109,15 @@ const NAV: { id: View; label: string; icon: typeof LayoutDashboard; roles: MenuR
     roles: ["admin", "coach", "family", "senior", "staff", "child"],
   },
   {
-    id: "partidos",
-    label: "Partidos",
+    id: "calendarios",
+    label: "Calendarios",
     icon: CalendarDays,
+    roles: ["admin", "coach", "family", "senior", "staff", "child"],
+  },
+  {
+    id: "jornada",
+    label: "Próxima jornada",
+    icon: CalendarRange,
     roles: ["admin", "coach", "family", "senior", "staff", "child"],
   },
   {
@@ -427,14 +438,16 @@ function ClubApp() {
               {current === "inicio" && <PlayerView childId={childId} />}
               {current === "mis-convocatorias" && <ConvocatoriesPlayer playerId={childId} />}
               {current === "cartelera" && <NewsBoard />}
-              {current === "partidos" && <MatchesManager />}
+              {current === "calendarios" && <Calendars />}
+              {current === "jornada" && <NextMatchday />}
               {current === "chats" && chats}
             </>
           ) : (
             <>
               {current === "inicio" && <Home setView={setView} />}
               {current === "cartelera" && <NewsBoard />}
-              {current === "partidos" && <MatchesManager />}
+              {current === "calendarios" && <Calendars />}
+              {current === "jornada" && <NextMatchday />}
               {current === "documentacion" && <MyDocuments />}
               {current === "miembros" && role === "admin" && <RoleManager />}
               {current === "solicitudes" && role === "admin" && <RegistrationRequests />}
@@ -662,11 +675,30 @@ function Home({ setView }: { setView: (v: View) => void }) {
         </button>
       )}
 
+      {isAdultFamilyProfile && hasChildren && (
+        <FamilyMatches onOpenCalendar={() => setView("calendarios")} />
+      )}
+
+      {(isAdultFamilyProfile || role === "senior" || role === "coach") && <PushToggle />}
+
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <QuickAction
-          onClick={() => setView("partidos")}
-          title="Próximos partidos"
-          desc={upcoming === null ? "Cargando…" : `${upcoming} programados`}
+          onClick={() => setView("calendarios")}
+          title="Calendarios"
+          desc={
+            upcoming === null
+              ? "Cargando…"
+              : `${upcoming} partidos programados · filtra por equipo y fechas`
+          }
+        />
+        <QuickAction
+          onClick={() => setView("jornada")}
+          title="Próxima jornada"
+          desc={
+            role === "admin" || role === "coach"
+              ? "Partidos de los próximos 7 días · exportar imagen"
+              : "Partidos de los próximos 7 días"
+          }
         />
         {role !== "family" && (
           <QuickAction

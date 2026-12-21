@@ -16,6 +16,7 @@
 --          - add_payment_receipt exige el tipo de cuota confirmado.
 --
 -- Requiere M1–M6 (supabase/pendientes) y 20261221120000_hijos_y_justificantes.
+-- Independiente de 20261221130000_calendarios y 20261221140000_avisos_horario.
 -- Idempotente: se puede ejecutar más de una vez.
 -- =============================================================================
 

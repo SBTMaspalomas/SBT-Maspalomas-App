@@ -2,11 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { useMatches } from "@/hooks/use-matches";
-import { localVisitante, mapsUrl, type MatchRow } from "@/lib/matches";
+import { loadPlayerTeams } from "@/hooks/use-my-teams";
+import { useRecentScheduleChanges } from "@/hooks/use-schedule-changes";
+import type { MatchRow } from "@/lib/matches";
+import { MatchCard } from "@/components/club/MatchCard";
 import { todayLocalISO } from "@/lib/dates";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Calendar, Newspaper, MapPin, Clock, Pin } from "lucide-react";
+import { Calendar, Newspaper, Pin } from "lucide-react";
 
 interface AnnouncementRow {
   id: string;
@@ -32,63 +35,6 @@ function ownTeamName(m: MatchRow, teams: TeamInfo[]): string {
   return teams.find((t) => t.id === m.team_id)?.name ?? "SBT Maspalomas";
 }
 
-function MatchCard({
-  m,
-  teams,
-  highlight,
-}: {
-  m: MatchRow;
-  teams: TeamInfo[];
-  highlight?: boolean;
-}) {
-  const { local, visitante } = localVisitante(m, ownTeamName(m, teams));
-  return (
-    <div
-      className={`rounded-lg border p-3 ${highlight ? "border-primary/40 bg-primary/5" : "border-border bg-surface"}`}
-    >
-      {highlight && (
-        <div className="text-xs uppercase tracking-wide text-primary">Próximo partido</div>
-      )}
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className={`truncate ${highlight ? "text-lg font-black" : "font-semibold"}`}>
-            {local} <span className="text-sm text-muted-foreground">vs</span> {visitante}
-          </div>
-          <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Clock className="h-3 w-3" />
-            {new Date(`${m.match_date}T00:00:00`).toLocaleDateString("es-ES", {
-              weekday: "long",
-              day: "2-digit",
-              month: "short",
-            })}
-            {m.match_time ? ` · ${m.match_time.slice(0, 5)}` : ""}
-            {m.status === "cancelled" && " · SUSPENDIDO"}
-          </div>
-          {m.venue_address ? (
-            <a
-              className="mt-0.5 inline-flex items-center gap-1 text-xs text-primary hover:underline"
-              href={mapsUrl(m.venue_address)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <MapPin className="h-3 w-3" /> {m.venue ?? "Ver ubicación"} · abrir en Maps
-            </a>
-          ) : m.venue ? (
-            <div className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-              <MapPin className="h-3 w-3" /> {m.venue}
-            </div>
-          ) : null}
-        </div>
-        <span
-          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${m.is_home ? "bg-success/15 text-success" : "bg-primary/15 text-primary"}`}
-        >
-          {m.is_home ? "EN CASA" : "FUERA"}
-        </span>
-      </div>
-    </div>
-  );
-}
-
 /**
  * Vista del jugador: próximo partido, calendario de sus equipos y últimos
  * anuncios del club. (La clasificación, galería y estadísticas se retiraron
@@ -101,6 +47,7 @@ export function PlayerView({ childId }: Props = {}) {
   const [announcements, setAnnouncements] = useState<AnnouncementRow[]>([]);
   const teamIds = useMemo(() => teams.map((t) => t.id), [teams]);
   const { matches } = useMatches(teamIds);
+  const { changes } = useRecentScheduleChanges();
 
   const child = useMemo(() => {
     if (!childId || !auth.family) return null;
@@ -119,15 +66,7 @@ export function PlayerView({ childId }: Props = {}) {
         setLoading(false);
         return;
       }
-      const [{ data: player }, { data: extra }] = await Promise.all([
-        supabase.from("players").select("team_id").eq("id", playerId).maybeSingle(),
-        supabase.from("player_teams").select("team_id").eq("player_id", playerId),
-      ]);
-      const ids = Array.from(
-        new Set(
-          [player?.team_id, ...(extra ?? []).map((r) => r.team_id)].filter((x): x is string => !!x),
-        ),
-      );
+      const ids = [...((await loadPlayerTeams([playerId])).get(playerId) ?? [])];
       const { data: teamRows } = ids.length
         ? await supabase.from("teams").select("id, name, category").in("id", ids)
         : { data: [] as TeamInfo[] };
@@ -197,7 +136,12 @@ export function PlayerView({ childId }: Props = {}) {
 
             <TabsContent value="jornada" className="mt-4">
               {next ? (
-                <MatchCard m={next} teams={teams} highlight />
+                <MatchCard
+                  m={next}
+                  teamName={ownTeamName(next, teams)}
+                  change={changes.get(next.id)}
+                  highlight
+                />
               ) : (
                 <p className="text-sm text-muted-foreground">No hay próximo partido programado.</p>
               )}
@@ -208,7 +152,12 @@ export function PlayerView({ childId }: Props = {}) {
                 <p className="text-sm text-muted-foreground">Sin partidos en el calendario.</p>
               )}
               {matches.map((m) => (
-                <MatchCard key={m.id} m={m} teams={teams} />
+                <MatchCard
+                  key={m.id}
+                  m={m}
+                  teamName={ownTeamName(m, teams)}
+                  change={changes.get(m.id)}
+                />
               ))}
             </TabsContent>
 

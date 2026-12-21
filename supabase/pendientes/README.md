@@ -19,12 +19,14 @@ Detalle en `PRODUCT_SPEC.md` §8.10. **El código de la rama
 
 1. `supabase/migrations/20261221120000_hijos_y_justificantes.sql` — «Añadir
    hijo/a» después del registro y justificantes de pago que no se pueden cambiar.
-2. `supabase/migrations/20261221130000_codigo_y_plan_cuota.sql` — código de
+2. `supabase/migrations/20261221150000_codigo_y_plan_cuota.sql` — código de
    familia «Nombre.A-00» (**recalcula los códigos de todas las familias**) y tipo
    de cuota que la familia confirma y el admin puede cambiar (sustituye a
    `choose_single_payment`).
 
-- Requieren M1–M6 (ya aplicadas). Son **idempotentes**: se pueden repetir.
+- Requieren M1–M6 (ya aplicadas). Son **idempotentes**: se pueden repetir. Son
+  independientes de las de «Calendarios» y avisos (`20261221130000`,
+  `20261221140000`, más abajo): se pueden aplicar antes o después que ellas.
 - Se aplica igual que M1–M6: **copia de seguridad** → pegar el fichero completo
   en el **editor SQL** de Supabase → ejecutar.
 - Aplicarlas **en el mismo momento** en que se publique el código: con el código
@@ -36,7 +38,46 @@ Detalle en `PRODUCT_SPEC.md` §8.10. **El código de la rama
   nuevos sigan el formato «Nombre.A-00».
 - Si más adelante se usa `supabase db push`, marcarlas como aplicadas con
   `supabase migration repair --status applied 20261221120000` y
+  `supabase migration repair --status applied 20261221150000`.
+
+## ⏳ Segunda migración pendiente de aplicar (2026-12-21)
+
+`supabase/migrations/20261221130000_calendarios.sql` — «Calendarios»: edición de
+partidos, competición, horario provisional e historial de cambios de horario
+(detalle en `PRODUCT_SPEC.md` §8.11). **El código de la rama
+`claude/nifty-davinci-gn92yg` depende de ella.**
+
+- Requiere M1–M6 (ya aplicadas). **No depende** de `20261221120000`: se pueden
+  aplicar en cualquier orden. Es **aditiva e idempotente**: se puede repetir.
+- Se aplica igual: **copia de seguridad** → pegar el fichero completo en el
+  **editor SQL** de Supabase → ejecutar.
+- Aplicarla **al publicar el código**: con el código nuevo y sin la migración,
+  «Calendarios» se ve pero **crear o editar partidos falla** (columnas nuevas) y
+  no hay avisos de cambios. Con la migración y el código antiguo todo sigue
+  funcionando (las columnas nuevas tienen valor por defecto y la reimportación CSV
+  sigue pudiendo actualizar).
+- Si más adelante se usa `supabase db push`, marcarla como aplicada con
   `supabase migration repair --status applied 20261221130000`.
+
+## ⏳ Tercera migración pendiente de aplicar (2026-12-21)
+
+`supabase/migrations/20261221140000_avisos_horario.sql` — convocatorias que se
+actualizan solas con su partido y notificaciones push de cambios de horario
+(detalle en `PRODUCT_SPEC.md` §8.12).
+
+- Requiere M1–M6 y **`20261221130000_calendarios.sql`** (aplicar después de ella).
+  Es **aditiva e idempotente**.
+- Se aplica igual: **copia de seguridad** → pegar el fichero completo en el
+  **editor SQL** → ejecutar.
+- Además hay que **desplegar la Edge Function `push-notifications`** y configurar
+  sus claves VAPID (pasos en el `README.md` principal, «Despliegue»). Conviene
+  volver a desplegar también `admin-provision-parents`, porque ahora comparte el
+  código CORS de `supabase/functions/_shared/` (su comportamiento no cambia).
+- Sin la migración la app sigue funcionando, pero las convocatorias no se
+  sincronizan y activar los avisos falla. Sin la función o sin las claves, la
+  tarjeta de avisos simplemente no aparece.
+- Si más adelante se usa `supabase db push`, marcarla como aplicada con
+  `supabase migration repair --status applied 20261221140000`.
 
 Lo que sigue describe cómo se aplicaron M1–M6, como referencia.
 
