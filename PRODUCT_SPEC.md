@@ -2,7 +2,9 @@
 
 > Documento técnico-funcional que describe **todo lo implementado** en la aplicación de gestión del club de baloncesto **SBT Maspalomas** ("El Baloncesto en el Sur · Gran Canaria").
 >
-> Última revisión del código: **2026-12-21** (rama `claude/determined-hypatia-t70vhg`). Incorpora la **importación de partidos desde CSV** en «Partidos» (admin/coach): plantilla descargable, previsualización por fila (nuevo / actualizar / sin cambios / duplicado / error) y un único UPSERT por `match_number`, de modo que reimportar un calendario actualiza horarios en vez de duplicar (§7.19). El parseo CSV común de jugadores y partidos pasa a `src/lib/csv.ts`. Sin cambios de base de datos (usa el `UNIQUE (match_number)` de M3).
+> Última revisión del código: **2026-12-21** (rama `claude/relaxed-carson-tx5mol`). Incorpora la **«Próxima jornada»** (§7.24): nueva vista del menú para todos los roles con los partidos de todos los equipos del club en los próximos 7 días, calculada automáticamente del calendario (`matches`), y la **exportación del cartel «Partidos de la semana» en PNG** para admin y entrenador (descarga o compartir), cuyo **estilo edita el administrador** en «Configuración» (colores, título, tipografía, logo, pie…; JSON en `app_settings.jornada_poster_style`). Sin cambios de base de datos.
+>
+> Revisión previa: **2026-12-21** (rama `claude/determined-hypatia-t70vhg`). Incorpora la **importación de partidos desde CSV** en «Partidos» (admin/coach): plantilla descargable, previsualización por fila (nuevo / actualizar / sin cambios / duplicado / error) y un único UPSERT por `match_number`, de modo que reimportar un calendario actualiza horarios en vez de duplicar (§7.19). El parseo CSV común de jugadores y partidos pasa a `src/lib/csv.ts`. Sin cambios de base de datos (usa el `UNIQUE (match_number)` de M3).
 >
 > Revisión previa: **2026-12-21** (rama `claude/practical-ride-tdwsqv`). Incorpora los **«detalles a valorar»** del club: arreglo del **tiempo real de los chats** (§7.12), columna **`dorsal`** en el CSV de jugadores (§7.16-ter), panel de familia con título «Escoge tu avatar para entrar» y **destacados semanales** (partidos, entrenamientos y avisos fijados; §7.10), inicio de adultos sin accesos repetidos y con **aviso de mensajes del club sin leer** (§6.3), **«Añadir hijo/a»** después del registro (RPC `add_family_children`; §7.1-bis), **historial de justificantes de pago no modificable** (tabla `payment_receipts`, RPC `add_payment_receipt`; §7.3), rótulos «Importe pendiente»/«Importe total» e icono de camiseta de tirantes (§7.18). Los cambios de base de datos están en la migración `20261221120000_hijos_y_justificantes.sql` (§8.10), que **hay que aplicar a mano** como M1–M6.
 >
@@ -150,6 +152,7 @@ Menú definido en el array `NAV` de `src/routes/_authenticated/index.tsx`. «Hij
 | Inicio | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | Cartelera | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | Partidos | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| Próxima jornada (§7.24; exportar imagen solo admin/coach) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | Mi documentación (§7.22, incluye la ficha federativa) | | | ✔ | ✔ | ✔ | |
 | Miembros | ✔ | | | | | |
 | Solicitudes (§7.23) | ✔ | | | | | |
@@ -176,6 +179,7 @@ Se han retirado «Registro federativo» como entrada de menú (ahora es el paso 
 - Tarjeta **Cambiar PIN** para el perfil adulto de una familia (`ChangePinCard`).
 - El perfil de Adultos Responsables muestra el código de cuenta (`reference_code`).
 - **Familias (2026-12-21):** el inicio de los Adultos Responsables **no repite** los accesos a «Chats» y «Cuotas y pagos» (están en el menú). En su lugar destaca las **comunicaciones importantes sin revisar**: si hay mensajes del club sin leer en el chat privado (`private_messages.is_read = false` de otro remitente), muestra un aviso que abre directamente esa conversación (evento `open-private-chat`). También muestra el botón **«Añadir hijo/a»** (§7.1-bis). Senior, staff, entrenador y admin conservan sus accesos rápidos.
+- **Próxima jornada (2026-12-21):** todos los roles tienen en el inicio un acceso rápido **«Próxima jornada»** que abre la vista de §7.24.
 
 ---
 
@@ -464,6 +468,8 @@ Seguridad: la tabla `provisioned_credentials` es **solo admin** (RLS `prov_creds
 
 > **Actualización (2026-12-07).** La vista «Configuración» (`ClubSettings.tsx`) reúne los **datos de pago del club** (`PaymentSettings`: IBAN validado con dígitos de control, Bizum, concepto y titular, guardados en `app_settings` con las claves `payment_iban`, `payment_bizum`, `payment_concept`, `payment_holder`; hook `src/hooks/use-club-settings.ts`) y el logo (`LogoSettings`).
 
+> **Actualización (2026-12-21).** «Configuración» incluye también el editor del **cartel de la próxima jornada** (`JornadaPosterSettings.tsx`, §7.24).
+
 Pantalla **"Configuración"** (nav admin, icono engranaje) para gestionar la **identidad visual dinámica** de la aplicación. En su primera funcionalidad permite al administrador **cambiar el logo del club** cuando quiera:
 
 - **Formatos admitidos**: PNG, JPG y GIF; **tamaño máximo 3 MB**. Se valida el `MIME type` y el tamaño en cliente antes de subir.
@@ -482,6 +488,16 @@ Documentos exigidos (decisión D3, `src/lib/docStatus.ts`): **adulto** — foto,
 
 - **Equipos solicitados:** jugador, equipo pedido y equipo actual. *Asignar* inserta en `player_teams` y, si no tenía equipo principal, fija `players.team_id`. *Descartar* borra `requested_team_id`. Las solicitudes ya cumplidas no aparecen.
 - **Roles solicitados:** adultos que pidieron ser entrenador o staff. *Conceder* añade el rol y, si no tiene hijos, quita `family`; *Descartar* borra `requested_role`.
+
+### 7.24 Próxima jornada — `NextMatchday.tsx` (todos los roles; exportar imagen admin/coach)
+
+Vista **«Próxima jornada»** del menú (icono calendario de rango), añadida el 2026-12-21. Muestra **automáticamente**, sin que nadie la prepare, los partidos de **todos los equipos del club** en los **próximos 7 días contando hoy** (`jornadaWindow`), leídos del calendario real (`useMatches`, tabla `matches`) y agrupados por día (`buildJornada`): día de la semana y fecha larga; por partido, hora, equipo, **CASA/FUERA**, enfrentamiento Local – Visitante con el nombre del club, pabellón con enlace a Google Maps y la marca **SUSPENDIDO** (tachado) si `status = 'cancelled'`. Con las flechas se pasa a la semana siguiente (y se vuelve, nunca antes de hoy). Desde Inicio hay un acceso rápido.
+
+**Exportar imagen (admin y entrenador).** El botón **«Exportar imagen»** abre un diálogo con: casillas para **elegir los equipos** que salen (por defecto todos los que juegan esa semana), la opción **«Incluir partidos suspendidos»** (desactivada por defecto), una **vista previa** y los botones **«Descargar PNG»** (`proxima-jornada-AAAA-MM-DD.png`) y **«Compartir»** (Web Share API con fichero, si el dispositivo lo permite; si no, descarga). El cartel replica el formato «PARTIDOS DE LA SEMANA» del club: cabecera con logo, título y rango de fechas (`21 – 27 / DIC / 2026`), una fila por día y una fila por partido (hora · categoría o equipo · Local – Visitante con el club resaltado · pabellón), con los **partidos en casa resaltados** en el color del club. Se dibuja con **Canvas 2D** (`src/lib/jornadaPoster.ts`, 1080 px de ancho, alto según el número de partidos; sin dependencias nuevas). El logo se carga con CORS; si no se puede, la imagen se genera sin logo. El entrenador puede exportar el cartel de todo el club (los partidos son de lectura para cualquier autenticado) o desmarcar los equipos que no quiera.
+
+**Estilo editable (solo admin).** En «Configuración» → **«Cartel de la próxima jornada»** (`JornadaPosterSettings.tsx`) el admin edita, con vista previa en vivo sobre partidos de ejemplo: título, nombre del club en los partidos, pie de imagen opcional, tipografía (fuentes de sistema: Arial, Arial Black, Impact, Verdana, Tahoma, Trebuchet MS, Georgia), qué muestra la columna de equipo (**categoría** sin el rango de edades, p. ej. «Mini (10-11 años)» → «MINI», o **nombre del equipo**), los 10 colores (principal, cabecera, fila del día, partidos y partidos en casa, líneas) y si se muestran el logo, el pabellón y el resaltado de los partidos en casa. Botón «Valores por defecto». Se guarda como JSON en **`app_settings`** con la clave **`jornada_poster_style`** (`saveJornadaStyle`; la RLS `app_settings_admin_write` impide que otro rol lo cambie) y se lee con el hook **`useJornadaStyle`** (`src/hooks/use-jornada-style.ts`), que se refresca al instante con el evento `jornada-style-updated`. `parseJornadaStyle` valida cada campo (colores `#RRGGBB`, fuentes de la lista, textos de 80 caracteres como máximo) y usa el valor por defecto en cualquier campo ausente o inválido, así que un JSON corrupto nunca rompe la exportación.
+
+Lógica pura en **`src/lib/jornada.ts`** (ventana, agrupación, fechas en español, `posterRange`, estilo por defecto y validación), con pruebas en `src/lib/__tests__/jornada.test.ts`. La descarga de ficheros pasa a un helper común, **`src/lib/download.ts`** (`downloadBlob`), que usa también `csvExport.ts`. Sin cambios de base de datos.
 
 ---
 
@@ -521,7 +537,7 @@ Tablas con **Row Level Security (RLS)** activada:
 | `equipment_sizes` | Tallas de equipación por jugador | Familia/senior gestionan lo suyo; admin/coach leen |
 | `announcements` | Cartelera del club (título, cuerpo, `pinned`, autor) | Autenticados leen; admin/coach publican/editan/borran (firmando `author_id`) |
 | `provisioned_credentials` | Credenciales generadas por el club (usuario + contraseña temporal por jugador/familia) | **Solo admin** (`prov_creds_admin_all`); el padre borra la suya vía RPC `clear_my_provisioned_password` |
-| `app_settings` | Ajustes globales clave/valor de la app (primer ajuste: `logo_url`) | **Lectura pública** (`anon`+`authenticated`, para el login); **escritura solo admin** (`app_settings_admin_write`) |
+| `app_settings` | Ajustes globales clave/valor de la app (`logo_url`, datos de pago `payment_*` y estilo del cartel de la jornada `jornada_poster_style`, JSON) | **Lectura pública** (`anon`+`authenticated`, para el login); **escritura solo admin** (`app_settings_admin_write`) |
 
 Estas tablas están **versionadas en `supabase/migrations/`** desde el saneamiento de la **Fase 0** (migraciones `20260721090000`–`20260721090300`), las **Fases 2-5** (migraciones `20260722100000`–`20260722100300`) y la **Fase 1 · Calendario/Partidos** (migración `20260723100000_matches.sql`, que además siembra unos partidos de ejemplo), y **tipadas en `src/integrations/supabase/types.ts`** sin accesos `as any`.
 
@@ -701,6 +717,7 @@ src/
 │   │   ├── DorsalManager.tsx      EquipmentSizes.tsx
 │   │   ├── MatchesManager.tsx     MatchesCsvImport.tsx
 │   │   ├── NewsBoard.tsx
+│   │   ├── NextMatchday.tsx       JornadaPosterPreview.tsx   JornadaPosterSettings.tsx
 │   │   ├── MyDocuments.tsx        RegistrationRequests.tsx
 │   │   ├── ClubSettings.tsx       LogoSettings.tsx
 │   │   ├── PinPad.tsx             ChangePinCard.tsx
@@ -717,11 +734,14 @@ src/
 │   ├── username.ts            # Login unificado email / nombre de usuario
 │   ├── csv.ts                 # Lector CSV común (separador, comillas, alias, fechas)
 │   ├── playersCsv.ts, matchesCsv.ts, zip.ts, matches.ts
+│   ├── jornada.ts, jornadaPoster.ts  # Próxima jornada y su cartel PNG (Canvas)
+│   ├── download.ts            # Descarga de ficheros generados (downloadBlob)
 │   ├── childDraft.ts          # Datos/validación de un menor (registro y «Añadir hijo/a»)
 │   ├── realtime.ts            # Nombres únicos para suscripciones en tiempo real
 │   └── utils.ts, error-*.ts
 ├── hooks/
 │   ├── use-matches.ts, use-branding.ts
+│   ├── use-jornada-style.ts   # Estilo del cartel de la jornada (app_settings)
 │   └── use-club-settings.ts   # Datos de pago del club (app_settings)
 ├── integrations/
 │   └── supabase/              # client, types

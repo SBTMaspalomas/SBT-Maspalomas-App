@@ -30,6 +30,7 @@ Está pensado para que **cualquier persona** —aunque no tenga experiencia con 
    - 4.9 [Validar los documentos de registro](#49-validar-los-documentos-de-registro)
    - 4.10 [Cuotas y pagos](#410-cuotas-y-pagos-administrador)
    - 4.11 [Crear partidos y el calendario](#411-crear-partidos-y-el-calendario)
+   - 4.11-bis [Próxima jornada y la imagen «Partidos de la semana»](#411-bis-próxima-jornada-y-la-imagen-partidos-de-la-semana)
    - 4.12 [Hacer convocatorias](#412-hacer-convocatorias)
    - 4.13 [La Cartelera (tablón de anuncios)](#413-la-cartelera-tablón-de-anuncios)
    - 4.14 [Los chats y su gestión](#414-los-chats-y-su-gestión)
@@ -166,7 +167,7 @@ Arriba a la derecha hay dos botones:
 
 ## 4. Guía del ADMINISTRADOR (gestión completa del club)
 
-El administrador tiene acceso a **todo**. En el menú de la izquierda verás estas secciones: Inicio, Cartelera, Partidos, Registro federativo, Miembros, Cuentas de familias, Fichas jugadores, Equipos, Convocatorias, Dorsales, Validación docs., Cuotas y pagos, Chats y Configuración.
+El administrador tiene acceso a **todo**. En el menú de la izquierda verás estas secciones: Inicio, Cartelera, Partidos, Próxima jornada, Registro federativo, Miembros, Cuentas de familias, Fichas jugadores, Equipos, Convocatorias, Dorsales, Validación docs., Cuotas y pagos, Chats y Configuración.
 
 > **Orden recomendado para arrancar un club desde cero:**
 > 1. Crea los **equipos** (4.2).
@@ -363,6 +364,20 @@ El partido aparece en la lista, ordenado por fecha, mostrando el enfrentamiento 
 
 > Si la federación cambia un horario, corrige el archivo y vuelve a importarlo: los partidos con el mismo **numero_acta** se **actualizan**, no se duplican. Si una columna opcional no está en el archivo, ese dato no se toca. Los entrenadores solo pueden importar partidos de sus equipos. El Excel de la federación todavía no se lee directamente: hay que pasarlo a CSV.
 
+### 4.11-bis Próxima jornada y la imagen «Partidos de la semana»
+
+Menú **→ Próxima jornada** (también desde el acceso rápido de Inicio).
+
+La app prepara **sola** la jornada: muestra los partidos de **todos los equipos del club** de los **próximos 7 días** (empezando hoy), ordenados por día y hora, con la categoría, si es en casa o fuera, el enfrentamiento y el pabellón. No hay que hacer nada: sale de los partidos que hayas creado o importado en «Partidos» (4.11). Con las flechas **‹ ›** puedes ver la semana siguiente.
+
+**Sacar la imagen para redes o WhatsApp:**
+1. Pulsa **Exportar imagen**.
+2. Marca o desmarca los **equipos** que quieres que salgan. Los partidos suspendidos no salen, salvo que marques «Incluir partidos suspendidos».
+3. Revisa la **vista previa**.
+4. Pulsa **Descargar PNG** para guardarla o **Compartir** (en el móvil) para enviarla directamente.
+
+**Cambiar el estilo de la imagen** (solo administrador): Menú **→ Configuración → «Cartel de la próxima jornada»**. Puedes cambiar el título, el nombre del club que aparece en los partidos, un pie de imagen, la tipografía, todos los colores, si la columna de equipo muestra la **categoría** (INFANTIL) o el **nombre del equipo** (INFANTIL A), y si se muestran el logo, el pabellón y el resaltado de los partidos en casa. La vista previa cambia mientras editas; pulsa **Guardar estilo** para que lo usen también los entrenadores. «Valores por defecto» vuelve al diseño original.
+
 ### 4.12 Hacer convocatorias
 
 Menú **→ Convocatorias**. Una convocatoria es la citación de los jugadores a un **entrenamiento** o **partido**.
@@ -445,10 +460,12 @@ Menú **→ Configuración** (icono de engranaje, visible solo para el administr
 
 ## 5. Guía del ENTRENADOR
 
-El entrenador ve un menú más reducido, centrado en **sus equipos**. Si te has registrado tú mismo, marca «Entrenador (solicitud)» en el registro y espera a que el club te conceda el rol y te asigne tus equipos: Inicio, Cartelera, Partidos, Convocatorias, Dorsales, Control de asistencia y Chats.
+El entrenador ve un menú más reducido, centrado en **sus equipos**. Si te has registrado tú mismo, marca «Entrenador (solicitud)» en el registro y espera a que el club te conceda el rol y te asigne tus equipos: Inicio, Cartelera, Partidos, Próxima jornada, Convocatorias, Dorsales, Control de asistencia y Chats.
 
 ### 5.1 Ver tus partidos
 Menú **→ Partidos**: ves solo los partidos de **tus equipos**, con fecha, rival, casa/fuera y el enlace al pabellón en el mapa. Como entrenador **también puedes crear partidos** de tus equipos (mismo formulario que en 4.11).
+
+En **Próxima jornada** ves los partidos de todo el club de los próximos 7 días y puedes **exportar la imagen «Partidos de la semana»** (todo el club o solo los equipos que marques), igual que el administrador (4.11-bis). El estilo de la imagen lo decide el administrador.
 
 ### 5.2 Hacer convocatorias
 Menú **→ Convocatorias**: igual que el administrador (apartado 4.12), pero solo para tus equipos. Recuerda que puedes ver en vivo quién confirma y **doblar** jugadores si te falta gente.
@@ -556,6 +573,8 @@ Cuando entras al perfil de un hijo/a (o si el propio niño entra a su perfil), l
 - **Calendario**: todos los partidos del equipo.
 - **Tablón**: los anuncios del club.
 
+En el menú, **Próxima jornada** muestra los partidos de **todo el club** en los próximos 7 días (útil si tienes hijos en varios equipos).
+
 (La clasificación, los eventos, la galería y las estadísticas se han quitado por ahora; ver `GUIA_DECISIONES.md`, P8.)
 
 ### 6.7 Responder a las convocatorias
@@ -574,7 +593,7 @@ Cuando el entrenador cita al equipo, el jugador lo ve en **"Mis Convocatorias"**
 
 Un jugador **mayor de 18 años** que se apunta él mismo. En el registro (apartado 6.1, Paso 1) elige el tipo **"Jugador Senior (+18)"**. No gestiona menores: se registra como jugador de sí mismo.
 
-Como Senior, tu menú incluye: Inicio, Cartelera, Partidos, Mi documentación (con la ficha federativa), Mis Convocatorias, Talla equipación, Cuotas y pagos y Chats. En el registro **solicitas tu equipo**, y el club lo confirma. En la práctica:
+Como Senior, tu menú incluye: Inicio, Cartelera, Partidos, Próxima jornada, Mi documentación (con la ficha federativa), Mis Convocatorias, Talla equipación, Cuotas y pagos y Chats. En el registro **solicitas tu equipo**, y el club lo confirma. En la práctica:
 
 - **Mis Convocatorias**: confirmas o reportas problemas igual que en el apartado 6.7.
 - **Cuotas y pagos**: ves **tu** cuota (tipo Senior) y subes tu comprobante.
@@ -590,6 +609,7 @@ El Staff (delegados, directiva u otras funciones) tiene un acceso sencillo, cent
 - **Registro:** el staff también completa el registro al entrar (marcando «Staff (solicitud)»); el club le concede el rol en Solicitudes.
 - **Inicio** y **Cartelera**: consulta avisos y novedades del club.
 - **Partidos**: consulta el calendario.
+- **Próxima jornada**: los partidos de todo el club en los próximos 7 días.
 - **Mi documentación**: el estado de tus documentos.
 - **Chats**: la **Difusión** del club (solo lectura) y, si el club los tiene activos, los canales de staff.
 
@@ -649,6 +669,7 @@ Ese número ya lo tiene otro jugador del mismo equipo. Los dorsales son únicos 
 - **"Doblar"**: incluir en una convocatoria a un jugador de otra categoría autorizado a jugar con ese equipo.
 - **Dorsal**: el número que lleva cada jugador; único dentro de su equipo.
 - **Cartelera**: el tablón de anuncios general del club.
+- **Próxima jornada**: los partidos de todos los equipos del club en los próximos 7 días; admin y entrenadores pueden sacar de ahí la imagen «Partidos de la semana».
 - **Difusión**: canal de avisos del club donde solo escriben admin y entrenadores.
 - **Cuota**: el importe que paga cada jugador; puede ser de tipo Senior, Federado o Escuela, en pago único o en tres plazos.
 - **Equipo que viaja**: equipo que se desplaza a jugar fuera y por eso necesita el pack completo de equipación.
