@@ -82,6 +82,92 @@ const euros = (n: number) => `${Number(n).toFixed(2)} €`;
 const fmtDate = (d: string | null) =>
   d ? new Date(`${d}T00:00:00`).toLocaleDateString("es-ES") : "—";
 
+interface Receipt {
+  id: string;
+  payment_id: string;
+  file_path: string;
+  created_at: string;
+}
+
+/**
+ * Historial de justificantes por cuota (tabla `payment_receipts`, solo lectura
+ * para la familia). Cambiar `reloadKey` fuerza una nueva lectura.
+ */
+function usePaymentReceipts(paymentIds: string[], reloadKey = 0): Map<string, Receipt[]> {
+  const [map, setMap] = useState<Map<string, Receipt[]>>(new Map());
+  const key = [...paymentIds].sort().join(",");
+  useEffect(() => {
+    const ids = key ? key.split(",") : [];
+    if (ids.length === 0) {
+      setMap(new Map());
+      return;
+    }
+    let active = true;
+    supabase
+      .from("payment_receipts")
+      .select("id, payment_id, file_path, created_at")
+      .in("payment_id", ids)
+      .order("created_at", { ascending: true })
+      .then(({ data, error }) => {
+        if (error) console.error("payment_receipts", error);
+        if (!active) return;
+        const next = new Map<string, Receipt[]>();
+        for (const r of (data ?? []) as Receipt[])
+          next.set(r.payment_id, [...(next.get(r.payment_id) ?? []), r]);
+        setMap(next);
+      });
+    return () => {
+      active = false;
+    };
+  }, [key, reloadKey]);
+  return map;
+}
+
+/**
+ * Lista de justificantes de una cuota, del más antiguo al más reciente, sin
+ * opción de cambiarlos. Si aún no hay historial (datos anteriores), muestra el
+ * justificante actual de la cuota.
+ */
+function ReceiptHistory({ payment, receipts }: { payment: Payment; receipts: Receipt[] }) {
+  const paths = receipts.length
+    ? receipts.map((r) => r.file_path)
+    : payment.receipt_url
+      ? [payment.receipt_url]
+      : [];
+  const signed = useSignedPlayerDocs(paths);
+  if (paths.length === 0) return null;
+  return (
+    <ul className="space-y-1">
+      {paths.map((path, i) => {
+        const isLast = i === paths.length - 1;
+        const when = receipts[i]?.created_at;
+        const url = signed.get(path);
+        return (
+          <li key={path} className="flex items-center justify-between gap-2 text-xs">
+            <span className="text-muted-foreground">
+              Justificante {i + 1}
+              {when ? ` · ${new Date(when).toLocaleDateString("es-ES")}` : ""}
+              {!isLast && " · sustituido"}
+            </span>
+            {url ? (
+              <a
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1 text-primary hover:underline"
+              >
+                <Eye className="h-3.5 w-3.5" /> Ver
+              </a>
+            ) : (
+              <span className="text-muted-foreground">Preparando…</span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** Estado visible de una cuota pendiente: ¿tiene justificante en revisión? */
 function pendingLabel(p: Payment): string {
   if (p.status !== "pending") return statusConfig[p.status].label;
@@ -179,7 +265,7 @@ export function PaymentsAdmin() {
   const [fStatus, setFStatus] = useState("all");
   const [fTeam, setFTeam] = useState("all");
   const [search, setSearch] = useState("");
-  const signedReceipts = useSignedPlayerDocs(selected ? [selected.receipt_url] : []);
+  const receiptsByPayment = usePaymentReceipts(selected ? [selected.id] : []);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -408,19 +494,11 @@ export function PaymentsAdmin() {
 
               {selected.receipt_url ? (
                 <div className="rounded border border-border p-3">
-                  <div className="mb-2 text-sm font-medium">Justificante</div>
-                  {signedReceipts.get(selected.receipt_url) ? (
-                    <a
-                      href={signedReceipts.get(selected.receipt_url)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2 text-sm text-primary hover:underline"
-                    >
-                      <FileText className="h-4 w-4" /> Ver justificante
-                    </a>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">Preparando…</span>
-                  )}
+                  <div className="mb-2 text-sm font-medium">Justificantes</div>
+                  <ReceiptHistory
+                    payment={selected}
+                    receipts={receiptsByPayment.get(selected.id) ?? []}
+                  />
                 </div>
               ) : (
                 <p className="text-xs text-muted-foreground">Sin justificante.</p>
@@ -530,7 +608,11 @@ export function PaymentsParent({ playerId }: { playerId?: string } = {}) {
   const [loading, setLoading] = useState(true);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [feeTypes, setFeeTypes] = useState<FeeType[]>([]);
-  const signedReceipts = useSignedPlayerDocs(payments.map((p) => p.receipt_url));
+  const [receiptsVersion, setReceiptsVersion] = useState(0);
+  const receiptsByPayment = usePaymentReceipts(
+    payments.map((p) => p.id),
+    receiptsVersion,
+  );
 
   // Tipos de cuota aplicables según el equipo de los hijos o del propio senior.
   useEffect(() => {
@@ -586,12 +668,15 @@ export function PaymentsParent({ playerId }: { playerId?: string } = {}) {
     try {
       // Carpeta propia del usuario: es lo que permiten las reglas de Storage.
       const path = await uploadOwnDoc(user.id, `payments/${paymentId}`, file, file.name);
-      const { error } = await supabase
-        .from("payments")
-        .update({ receipt_url: path, status: "pending" })
-        .eq("id", paymentId);
+      // Se añade al historial (no se puede sustituir ni borrar) y la cuota
+      // queda pendiente de revisión por el club.
+      const { error } = await supabase.rpc("add_payment_receipt", {
+        _payment_id: paymentId,
+        _path: path,
+      });
       if (error) throw error;
       toast.success("Justificante enviado. El club lo revisará.");
+      setReceiptsVersion((v) => v + 1);
       loadPayments();
     } catch (err) {
       toast.error(userMessage(err, "No se pudo subir el justificante"));
@@ -701,11 +786,12 @@ export function PaymentsParent({ playerId }: { playerId?: string } = {}) {
                 {group.map((payment) => {
                   const config = statusConfig[payment.status];
                   const Icon = config.icon;
-                  const canUpload = payment.status !== "paid";
+                  // Un justificante enviado no se cambia: solo se puede aportar
+                  // otro si el club rechazó el anterior.
+                  const canUpload =
+                    payment.status !== "paid" &&
+                    (!payment.receipt_url || payment.status === "rejected");
                   const inputId = `receipt-${payment.id}`;
-                  const signed = payment.receipt_url
-                    ? signedReceipts.get(payment.receipt_url)
-                    : undefined;
                   return (
                     <div key={payment.id} className={`rounded-lg border p-3 ${config.color}`}>
                       <div className="flex items-start justify-between gap-3">
@@ -731,12 +817,12 @@ export function PaymentsParent({ playerId }: { playerId?: string } = {}) {
                       </div>
                       {payment.status === "rejected" && (
                         <p className="mt-1 text-xs">
-                          El club no ha podido validar el justificante. Revisa el importe y vuelve a
-                          subirlo, o contacta con la administración.
+                          El club no ha podido validar el justificante. Revisa el importe y sube uno
+                          nuevo, o contacta con la administración.
                         </p>
                       )}
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        {canUpload && (
+                      {canUpload && (
+                        <div className="mt-2 flex flex-wrap gap-2">
                           <label
                             htmlFor={inputId}
                             className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded border border-dashed border-border px-3 py-2 text-xs text-foreground transition hover:border-primary"
@@ -745,7 +831,7 @@ export function PaymentsParent({ playerId }: { playerId?: string } = {}) {
                             {uploadingId === payment.id
                               ? "Subiendo…"
                               : payment.receipt_url
-                                ? "Volver a subir justificante"
+                                ? "Subir un nuevo justificante"
                                 : "Subir justificante"}
                             <input
                               id={inputId}
@@ -760,18 +846,16 @@ export function PaymentsParent({ playerId }: { playerId?: string } = {}) {
                               }}
                             />
                           </label>
-                        )}
-                        {signed && (
-                          <a
-                            href={signed}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex items-center justify-center gap-2 rounded bg-background px-3 py-2 text-xs text-foreground transition hover:bg-muted"
-                          >
-                            <Eye className="h-4 w-4" /> Ver justificante
-                          </a>
-                        )}
-                      </div>
+                        </div>
+                      )}
+                      {payment.receipt_url && (
+                        <div className="mt-2 rounded bg-background p-2">
+                          <ReceiptHistory
+                            payment={payment}
+                            receipts={receiptsByPayment.get(payment.id) ?? []}
+                          />
+                        </div>
+                      )}
                     </div>
                   );
                 })}

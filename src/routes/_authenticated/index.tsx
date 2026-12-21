@@ -27,6 +27,7 @@ import { MatchesManager } from "@/components/club/MatchesManager";
 import { ClubSettings } from "@/components/club/ClubSettings";
 import { RegistrationRequests } from "@/components/club/RegistrationRequests";
 import { ChangePinCard } from "@/components/club/ChangePinCard";
+import { AddChildrenDialog } from "@/components/club/AddChildrenDialog";
 import { useLogoUrl } from "@/hooks/use-branding";
 import {
   LayoutDashboard,
@@ -712,6 +713,8 @@ function Home({ setView }: { setView: (v: View) => void }) {
           </>
         )}
       </div>
+
+      {isAdultFamilyProfile && <AddChildrenDialog />}
 
       {isAdultFamilyProfile && hasChildren && <ChangePinCard />}
     </div>

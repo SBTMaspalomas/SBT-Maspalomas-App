@@ -170,8 +170,8 @@ export function FamilySelector() {
           ))}
           {children.length === 0 && (
             <div className="col-span-1 rounded-2xl border border-dashed border-border bg-surface p-4 text-center text-xs text-muted-foreground sm:col-span-3">
-              Aún no hay hijos vinculados a esta cuenta. Completa el registro de usuario para
-              inscribir a tus hijos.
+              Aún no hay hijos vinculados a esta cuenta. Entra como adulto responsable y pulsa
+              «Añadir hijo/a» para inscribirlos.
             </div>
           )}
         </div>
