@@ -1,13 +1,6 @@
-<!-- LOVABLE:BEGIN -->
 > [!IMPORTANT]
-> This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
-> published git history — force pushing, or rebasing/amending/squashing commits
-> that are already pushed — as it rewrites history on Lovable's side and the
-> user will likely lose their project history.
->
-> Commits you push to the connected branch sync back to Lovable and show up in
-> the editor, so keep the branch in a working state.
-<!-- LOVABLE:END -->
+> No reescribas historia git ya publicada (force push, rebase, amend o squash de
+> commits ya subidos) y deja cada rama en estado funcional en cada push.
 
 ---
 
@@ -163,8 +156,10 @@ Referencia rápida para no re-descubrir la arquitectura en cada cambio.
   `react-hook-form` + `zod`.
 - **Despliegue**: **Vercel** con integración automática desde GitHub. El build
   debe quedar siempre limpio para no romper el despliegue.
-- **Conectado a Lovable**: no reescribas historia git ya publicada (ver bloque
-  superior). Mantén la rama en estado funcional en cada push.
+- **Sin Lovable**: el proyecto se creó con Lovable pero ya no está conectado
+  (diciembre de 2026). La configuración de Vite es estándar (`vite.config.ts`) y
+  el login con Google va por Supabase Auth. No reintroduzcas paquetes
+  `@lovable.dev/*`.
 
 ## Estructura de `src/`
 
