@@ -1,5 +1,10 @@
 # Cambios de base de datos pendientes (M1–M6)
 
+> **Estado (2026-12-21):** M1–M5 aplicadas en el proyecto `kiifznmcpyvalupdtnrq`
+> (el real; el `project_id` de `config.toml` está desactualizado), Edge Function
+> desplegada y tipos verificados contra la base real. **Falta M6**, que se aplica
+> justo después de publicar la rama en `main`.
+
 > ⚠️ **Estos ficheros NO se han aplicado.** Están aquí (y no en
 > `supabase/migrations/`) a propósito, para que ni Lovable ni `supabase db push`
 > los apliquen por accidente.

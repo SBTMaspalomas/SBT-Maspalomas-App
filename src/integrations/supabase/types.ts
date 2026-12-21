@@ -687,13 +687,13 @@ export type Database = {
           dni_front_status: string | null;
           dni_front_url: string | null;
           doc_number: string | null;
-          doc_status: string | null;
+          doc_status: string;
           doc_type: string | null;
           email: string | null;
           family_id: string | null;
           federativa_pdf_url: string | null;
           federativa_status: string | null;
-          full_name: string | null;
+          full_name: string;
           id: string;
           parent_registration_id: string | null;
           phone: string | null;
@@ -703,7 +703,8 @@ export type Database = {
           signature_status: string | null;
           signature_url: string | null;
           type: string;
-          user_id: string | null;
+          updated_at: string;
+          user_id: string;
         };
         Insert: {
           requested_role?: string | null;
@@ -720,13 +721,13 @@ export type Database = {
           dni_front_status?: string | null;
           dni_front_url?: string | null;
           doc_number?: string | null;
-          doc_status?: string | null;
+          doc_status?: string;
           doc_type?: string | null;
           email?: string | null;
           family_id?: string | null;
           federativa_pdf_url?: string | null;
           federativa_status?: string | null;
-          full_name?: string | null;
+          full_name: string;
           id?: string;
           parent_registration_id?: string | null;
           phone?: string | null;
@@ -736,7 +737,8 @@ export type Database = {
           signature_status?: string | null;
           signature_url?: string | null;
           type: string;
-          user_id?: string | null;
+          updated_at?: string;
+          user_id: string;
         };
         Update: {
           requested_role?: string | null;
@@ -753,13 +755,13 @@ export type Database = {
           dni_front_status?: string | null;
           dni_front_url?: string | null;
           doc_number?: string | null;
-          doc_status?: string | null;
+          doc_status?: string;
           doc_type?: string | null;
           email?: string | null;
           family_id?: string | null;
           federativa_pdf_url?: string | null;
           federativa_status?: string | null;
-          full_name?: string | null;
+          full_name?: string;
           id?: string;
           parent_registration_id?: string | null;
           phone?: string | null;
@@ -769,7 +771,8 @@ export type Database = {
           signature_status?: string | null;
           signature_url?: string | null;
           type?: string;
-          user_id?: string | null;
+          updated_at?: string;
+          user_id?: string;
         };
         Relationships: [];
       };
@@ -813,7 +816,10 @@ export type Database = {
           first_name: string | null;
           last_name: string | null;
           avatar_url: string | null;
+          birth_date: string | null;
           created_at: string;
+          doc_number: string | null;
+          doc_type: string | null;
           email: string;
           full_name: string | null;
           id: string;
@@ -825,7 +831,10 @@ export type Database = {
           first_name?: string | null;
           last_name?: string | null;
           avatar_url?: string | null;
+          birth_date?: string | null;
           created_at?: string;
+          doc_number?: string | null;
+          doc_type?: string | null;
           email: string;
           full_name?: string | null;
           id: string;
@@ -837,7 +846,10 @@ export type Database = {
           first_name?: string | null;
           last_name?: string | null;
           avatar_url?: string | null;
+          birth_date?: string | null;
           created_at?: string;
+          doc_number?: string | null;
+          doc_type?: string | null;
           email?: string;
           full_name?: string | null;
           id?: string;
