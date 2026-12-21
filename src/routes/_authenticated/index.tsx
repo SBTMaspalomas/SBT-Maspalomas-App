@@ -24,6 +24,7 @@ import { PlayerDocuments } from "@/components/club/PlayerDocuments";
 import { DorsalManager } from "@/components/club/DorsalManager";
 import { EquipmentSizes } from "@/components/club/EquipmentSizes";
 import { MatchesManager } from "@/components/club/MatchesManager";
+import { NextMatchday } from "@/components/club/NextMatchday";
 import { ClubSettings } from "@/components/club/ClubSettings";
 import { RegistrationRequests } from "@/components/club/RegistrationRequests";
 import { ChangePinCard } from "@/components/club/ChangePinCard";
@@ -45,6 +46,7 @@ import {
   Shirt,
   Hash,
   CalendarDays,
+  CalendarRange,
   IdCard,
   KeyRound,
   Settings,
@@ -84,6 +86,7 @@ type View =
   | "dorsales"
   | "tallas"
   | "partidos"
+  | "jornada"
   | "cuentas"
   | "ajustes";
 
@@ -107,6 +110,12 @@ const NAV: { id: View; label: string; icon: typeof LayoutDashboard; roles: MenuR
     id: "partidos",
     label: "Partidos",
     icon: CalendarDays,
+    roles: ["admin", "coach", "family", "senior", "staff", "child"],
+  },
+  {
+    id: "jornada",
+    label: "Próxima jornada",
+    icon: CalendarRange,
     roles: ["admin", "coach", "family", "senior", "staff", "child"],
   },
   {
@@ -428,6 +437,7 @@ function ClubApp() {
               {current === "mis-convocatorias" && <ConvocatoriesPlayer playerId={childId} />}
               {current === "cartelera" && <NewsBoard />}
               {current === "partidos" && <MatchesManager />}
+              {current === "jornada" && <NextMatchday />}
               {current === "chats" && chats}
             </>
           ) : (
@@ -435,6 +445,7 @@ function ClubApp() {
               {current === "inicio" && <Home setView={setView} />}
               {current === "cartelera" && <NewsBoard />}
               {current === "partidos" && <MatchesManager />}
+              {current === "jornada" && <NextMatchday />}
               {current === "documentacion" && <MyDocuments />}
               {current === "miembros" && role === "admin" && <RoleManager />}
               {current === "solicitudes" && role === "admin" && <RegistrationRequests />}
@@ -667,6 +678,15 @@ function Home({ setView }: { setView: (v: View) => void }) {
           onClick={() => setView("partidos")}
           title="Próximos partidos"
           desc={upcoming === null ? "Cargando…" : `${upcoming} programados`}
+        />
+        <QuickAction
+          onClick={() => setView("jornada")}
+          title="Próxima jornada"
+          desc={
+            role === "admin" || role === "coach"
+              ? "Partidos de los próximos 7 días · exportar imagen"
+              : "Partidos de los próximos 7 días"
+          }
         />
         {role !== "family" && (
           <QuickAction

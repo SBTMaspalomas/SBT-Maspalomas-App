@@ -12,6 +12,9 @@
 > `main` (PR #29); dependencia de Lovable eliminada (PR #30). Explicación no
 > técnica y alternativas: [`GUIA_DECISIONES.md`](./GUIA_DECISIONES.md). Ver §5
 > «Estado del plan técnico».
+>
+> **Novedad 2026-12-21 (bis):** «Próxima jornada» y exportación del cartel de
+> partidos de la semana (Fase 1, punto 5).
 
 ---
 
@@ -132,6 +135,7 @@ Es el núcleo deportivo del que dependen Convocatorias, Jornada y Cartelera.
 2. ✅ Importador **CSV** con lógica **UPSERT por `match_number`** (botón «Importar CSV» en `MatchesManager`, 2026-12-21). ⏳ Falta leer el Excel de GesDeportiva sin convertirlo (P9).
 3. ✅ Creación manual de partidos (admin/coach en `MatchesManager`) y visualización real conectada a la tabla: `PlayerView` (Jornada + Calendario), `MatchesManager` y `FamilyAgenda`, con orden federativo Local–Visitante, indicador CASA/FUERA y botón a Google Maps del pabellón (hooks `useMatches` + helpers `lib/matches.ts`).
 4. ✅ Retirado `matches` del *demo store* (`clubStore`): el tipo `Match` y el slice `matches` ya no existen; todo se lee de Supabase.
+5. ✅ **«Próxima jornada»** automática (partidos del club en los próximos 7 días) y **cartel «Partidos de la semana» exportable en PNG** por admin/coach, con estilo editable por el admin en «Configuración» (`NextMatchday`, `src/lib/jornada.ts`, `src/lib/jornadaPoster.ts`; 2026-12-21; PRODUCT_SPEC §7.24).
 
 ### Fase 2 — Convocatorias completas (Módulo 10) · *alta* — ✅ **Completada**
 1. ✅ Vincular convocatoria de partido a un `match` (`convocatorias.match_id`, requiere M3).
