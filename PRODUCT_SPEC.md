@@ -2,7 +2,7 @@
 
 > Documento técnico-funcional que describe **todo lo implementado** en la aplicación de gestión del club de baloncesto **SBT Maspalomas** ("El Baloncesto en el Sur · Gran Canaria").
 >
-> Última revisión del código: **2026-12-07** (rama `claude/magical-tesla-ndktb8`). Esta revisión adapta **todo el código a la base de datos final** descrita en [`PLAN_TECNICO.md`](./PLAN_TECNICO.md) (migraciones M1–M6, guardadas sin aplicar en [`supabase/pendientes/`](./supabase/pendientes/README.md)): registro en una sola transacción (RPC `complete_registration`) con validación de DNI/NIE y edad, solicitudes de rol y de equipo que confirma el admin («Solicitudes», §7.23), PIN de adultos cifrado con bloqueo y reseteo (§5.3), «Mi documentación» (§7.22), emisión de cuotas por temporada y pago único (§7.3), datos de pago del club (§7.21), convocatorias con doblado por RPC y vínculo con partido (§7.7), alta de hermanos en una sola cuenta (§7.20), eliminación del *store* de demostración (§8.1), cabeceras de seguridad, pruebas automáticas y CI (§11). **Esta rama no debe pasar a `main` hasta aplicar M1–M5** (§8.9). Las decisiones y sus alternativas, en lenguaje no técnico, están en [`GUIA_DECISIONES.md`](./GUIA_DECISIONES.md).
+> Última revisión del código: **2026-12-21** (rama `claude/magical-tesla-ndktb8`). Esta revisión adapta **todo el código a la base de datos final** descrita en [`PLAN_TECNICO.md`](./PLAN_TECNICO.md) (migraciones M1–M6, guardadas sin aplicar en [`supabase/pendientes/`](./supabase/pendientes/README.md)): registro en una sola transacción (RPC `complete_registration`) con validación de DNI/NIE y edad, solicitudes de rol y de equipo que confirma el admin («Solicitudes», §7.23), PIN de adultos cifrado con bloqueo y reseteo (§5.3), «Mi documentación» (§7.22), emisión de cuotas por temporada y pago único (§7.3), datos de pago del club (§7.21), convocatorias con doblado por RPC y vínculo con partido (§7.7), alta de hermanos en una sola cuenta (§7.20), eliminación del *store* de demostración (§8.1), cabeceras de seguridad, pruebas automáticas y CI (§11). **Esta rama no debe pasar a `main` hasta aplicar M1–M5** (§8.9). Las decisiones y sus alternativas, en lenguaje no técnico, están en [`GUIA_DECISIONES.md`](./GUIA_DECISIONES.md).
 >
 > Revisión anterior: **2026-07-23** (rama `claude/admin-dynamic-logo-dfdx41`). Incorpora el **logo del club dinámico y editable por el administrador**: pantalla «Configuración» (`LogoSettings.tsx`) donde el admin sube un fichero **PNG/JPG/GIF** al bucket público `branding`, cuya URL se guarda en la tabla clave/valor `app_settings` (`logo_url`) y se lee con el hook `useLogoUrl` en el login (anónimo) y la cabecera, sustituyendo el logo hardcodeado (§3, §7.21). Incorpora también el **acceso por nombre de usuario** además de por email (cuentas provisionadas por el club con email sintético `@sbtmaspalomas.local`; `src/lib/username.ts`, §5.4), la **provisión masiva de cuentas de familias** por el administrador (pantalla «Cuentas de familias»: genera usuario + contraseña temporal por jugador vía la Edge Function `admin-provision-parents`, las guarda en `provisioned_credentials` y permite copiarlas/exportarlas; `FamilyProvisioning.tsx`, §7.20), el **cambio de contraseña obligatorio en el primer acceso** de esas cuentas (`/set-password`, flag `must_change_password`; §5.5) y la **Cartelera del Club real** (tablón de anuncios con fijado y tiempo real sobre la tabla `announcements`, sustituyendo el placeholder anterior; `NewsBoard.tsx`, §7.13). Incorpora el **alta manual y la importación de jugadores** por el administrador (pantalla «Fichas jugadores»): alta manual, importación CSV con indicador de estructura y plantilla descargable, y vinculación masiva de fotos desde un ZIP donde el nombre de cada archivo es el identificador del jugador (`PlayerImport.tsx`, `src/lib/playersCsv.ts`, `src/lib/zip.ts`; §7.16-ter). Incorpora los chats por rol (Admin/Entrenadores/Staff) y su gestión por el administrador, los tipos de usuario adulto en el registro (Responsable/Senior/Entrenador/Staff), el soporte multi-equipo (`player_teams`), las cuotas editables y el **saneamiento de la Fase 0**. Añade las **Fases 2-5** del roadmap: convocatorias completas (mínimo federativo, roster con estado en vivo y "doblar" jugadores), **asistencia persistida en Supabase**, **Ficha Federativa PDF** integrada en el semáforo del validador, y **dorsales blindados por equipo + tallas de equipación** condicionales al nivel del equipo. Incorpora también la **documentación por jugador gestionada por el administrador**: ficha federativa cumplimentada, foto y documento de identidad subidos por el admin al bucket `player-docs`, y los campos de **tipo y número de documento** en `players` (pantalla «Fichas jugadores»). Incorpora además la **Fase 1 · Calendario/Partidos** (Módulo 6): tabla `matches` con RLS, creación manual de partidos (admin/coach), importación de Excel deshabilitada, y visualización real de jornada/calendario para todos los roles.
 >
@@ -31,13 +31,13 @@ La aplicación usa un modelo de **roles** con vistas y permisos diferenciados, y
 | Capa | Tecnología |
 |------|-----------|
 | Framework | **React 19** sobre **TanStack Start** (SSR) + **TanStack Router** (file-based routing). Versiones fijadas exactas en `package.json`: `@tanstack/react-start` 1.168.61 (corrige la vulnerabilidad XSS CVE-2026-102989, presente hasta 1.168.59; Vercel bloquea el despliegue de versiones vulnerables), `@tanstack/react-router` 1.170.42 y `@tanstack/router-plugin` 1.168.43, que son las que exige esa versión de Start para no duplicar el router. Al actualizar Start hay que mover las tres juntas. |
-| Bundler / dev | **Vite 8**, configuración envuelta por `@lovable.dev/vite-tanstack-config` |
+| Bundler / dev | **Vite 8** con configuración estándar en `vite.config.ts` (Tailwind, `vite-tsconfig-paths`, TanStack Start, Nitro solo al compilar, React; alias `@`, Lightning CSS, puerto 8080). Desde 2026-12-21 sin dependencias de Lovable. |
 | Estilos | **Tailwind CSS 4** (`@tailwindcss/vite`) + `tw-animate-css` |
 | Componentes UI | **shadcn/ui** (estilo *new-york*), primitivas **Radix UI**, iconos **lucide-react** |
 | Estado servidor | **@tanstack/react-query** |
 | Pruebas | Vitest (`bun run test`) y CI en GitHub Actions |
 | Backend / BaaS | **Supabase** (PostgreSQL, Auth, Storage, Realtime) |
-| Auth OAuth | **Google** vía `@lovable.dev/cloud-auth-js` |
+| Auth OAuth | **Google** vía Supabase Auth (`supabase.auth.signInWithOAuth`); requiere el proveedor Google configurado en Supabase |
 | Validación | **zod**, **react-hook-form**, `@hookform/resolvers` |
 | Utilidades | `date-fns`, `class-variance-authority`, `clsx`, `tailwind-merge`, `sonner` (toasts) |
 | Runtime de build | **Nitro** (target Cloudflare por defecto); el README menciona despliegue en **Vercel** |
@@ -81,8 +81,7 @@ Enrutado basado en ficheros (TanStack Router). Árbol generado en `src/routeTree
 ### Infraestructura de servidor / errores
 
 - `src/server.ts`: entrada SSR personalizada (envoltura de errores).
-- `src/integrations/supabase/auth-middleware.ts`: middleware `requireSupabaseAuth` para funciones de servidor que valida el token Bearer (`getClaims`) — infraestructura preparada aunque el grueso de la app opera cliente-directo contra Supabase con RLS.
-- `src/lib/error-capture.ts`, `error-page.ts`, `lovable-error-reporting.ts`: captura y reporte de errores a la plataforma Lovable.
+- `src/lib/error-capture.ts`, `error-page.ts`: recuperan el error original cuando el render en servidor falla y muestran una página de error genérica. La app opera cliente-directo contra Supabase con RLS; no hay funciones de servidor propias (los ayudantes `client.server.ts` y `auth-middleware.ts` de la plantilla de Lovable se eliminaron por no usarse).
 
 ---
 
@@ -120,9 +119,9 @@ El PIN es una barrera de interfaz para el móvil compartido, no una medida de se
 > **Actualización (2026-12-07):** los errores de acceso se muestran en español mediante `authMessage` (`src/lib/errors.ts`), sin el texto técnico de Supabase; «¿Olvidaste tu contraseña?» responde siempre lo mismo (salvo exceso de intentos) para no revelar qué correos existen. **`/reset-password`** solo permite cambiar la contraseña si se llega desde el enlace del correo (evento `PASSWORD_RECOVERY` o URL con `type=recovery`/`code`); si no, muestra «Enlace no válido». Pide la contraseña dos veces. La confirmación de email obligatoria se activa en el panel de Supabase (PLAN_TECNICO 5.9).
 
 - **Entrar**: el campo se etiqueta **"Email o usuario"** y admite ambos. `src/lib/username.ts` (`toLoginEmail`) detecta si el texto contiene `@`: si es un email lo usa tal cual; si es un **nombre de usuario** (cuentas provisionadas por el club, §7.20) reconstruye el email sintético `<usuario>@sbtmaspalomas.local` con el que autentica contra Supabase (`signInWithPassword`). Toggle de visibilidad de contraseña.
-- **Registrarse**: nombre completo + email + contraseña (mín. 8 caracteres). Auto-confirmación activa → sesión inmediata. El registro público siempre crea una cuenta de **Padre / Tutor** (rol `family`); las cuentas de admin y entrenador las gestiona el club.
+- **Registrarse**: nombre completo + email + contraseña (mín. 8 caracteres). Con «Confirm email» activado en Supabase (obligatorio, PLAN_TECNICO 5.9), la cuenta se activa desde el enlace del correo. El registro público siempre crea una cuenta de **Padre / Tutor** (rol `family`); las cuentas de admin y entrenador las gestiona el club.
 - **¿Olvidaste tu contraseña?**: `resetPasswordForEmail` → enlace a `/reset-password`.
-- **Continuar con Google**: OAuth vía SDK de Lovable Cloud.
+- **Continuar con Google**: `supabase.auth.signInWithOAuth({ provider: "google" })`, que vuelve a la raíz de la web. Requiere activar Google en Supabase (Authentication → Sign In / Providers) con un cliente OAuth de Google Cloud; sin eso, el botón muestra un error.
 
 ### 5.5 Primer acceso de cuentas provisionadas (`/set-password`)
 
@@ -686,8 +685,7 @@ src/
 │   ├── use-matches.ts, use-branding.ts
 │   └── use-club-settings.ts   # Datos de pago del club (app_settings)
 ├── integrations/
-│   ├── supabase/              # client, middleware, types
-│   └── lovable/               # OAuth Google
+│   └── supabase/              # client, types
 ├── styles.css                 # Tema (OKLCH, rojo #cc0033)
 └── server.ts, start.ts, router.tsx
 
@@ -698,4 +696,4 @@ supabase/pendientes/           # Migraciones M1–M6 SIN APLICAR (ver su README)
 
 ---
 
-*Documento generado a partir del análisis del código fuente. Última revisión: 2026-12-07 (rama `claude/magical-tesla-ndktb8`). El plan de trabajo pendiente vive en [`ROADMAP.md`](./ROADMAP.md).*
+*Documento generado a partir del análisis del código fuente. Última revisión: 2026-12-21 (rama `claude/magical-tesla-ndktb8`). El plan de trabajo pendiente vive en [`ROADMAP.md`](./ROADMAP.md).*

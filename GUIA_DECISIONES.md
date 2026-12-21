@@ -41,8 +41,7 @@ que están escritos y listos en la carpeta `supabase/pendientes/` (M1 a M6).
 
 Por eso los cambios están en una **rama aparte** (`claude/magical-tesla-ndktb8`)
 y **no deben pasar a la rama principal (`main`)** hasta que se haya actualizado
-la base de datos. La rama principal es la que se publica sola en Vercel y se
-sincroniza con Lovable.
+la base de datos. La rama principal es la que se publica sola en Vercel.
 
 Las instrucciones paso a paso para la base de datos están en
 [`supabase/pendientes/README.md`](./supabase/pendientes/README.md) y, con todo
@@ -316,7 +315,7 @@ Cada ficha sigue el mismo formato:
   `content-security-policy-report-only` por `content-security-policy`, después
   de comprobar que no aparecen avisos en la consola.
 - **Por qué en `src/server.ts` y no en `vercel.json`:** así funcionan igual
-  en Vercel, en Lovable o en Cloudflare.
+  en Vercel o en cualquier otro alojamiento.
 
 ### Pruebas automáticas y comprobación en GitHub
 
@@ -326,19 +325,31 @@ Cada ficha sigue el mismo formato:
 - **Pendiente:** pruebas «de extremo a extremo» (simular a una familia
   registrándose). Necesitan un proyecto de Supabase **de pruebas** aparte.
 - **No incluido:** el detector de contraseñas filtradas (gitleaks), porque el
-  fichero `.env` del repositorio contiene la clave **pública** de Supabase (lo
-  gestiona Lovable) y daría falsas alarmas. Se puede añadir con una lista de
+  fichero `.env` del repositorio contiene la clave **pública** de Supabase y
+  daría falsas alarmas. Se puede añadir con una lista de
   excepciones. 🟢
 
 ### Limpieza
 
 - **Qué se ha hecho:** se han quitado los datos de demostración, 33 componentes
   de interfaz y 29 librerías que no se usaban.
-- **Si Lovable necesita alguno:** lo vuelve a añadir solo al usarlo.
+- **Si hace falta alguno:** se vuelve a añadir con `bunx shadcn add <componente>`.
+
+### Salida de Lovable (21-12-2026)
+
+- **Qué se ha hecho:** se ha quitado todo lo que dependía de Lovable: la
+  configuración de compilación (ahora es la estándar de Vite), las librerías y
+  ficheros suyos, el aviso de errores a su plataforma y las descargas desde su
+  repositorio privado de paquetes (todo viene ahora del registro público npm).
+- **Login con Google:** antes pasaba por un servicio de Lovable. Ahora va
+  directamente por Supabase. **Hay que activarlo en Supabase** (Authentication →
+  Sign In / Providers → Google) con unas credenciales de Google Cloud; hasta
+  entonces el botón da error y el resto de accesos funciona igual.
+- **Alternativa:** quitar el botón de Google y dejar solo email y contraseña. 🟢
 
 ### Fichero `.env`
 
-- Está en el repositorio porque Lovable lo gestiona así. Solo contiene valores
+- Está en el repositorio (heredado de Lovable). Solo contiene valores
   **públicos** (dirección del proyecto y clave pública). **Nunca** debe tener la
   clave `service_role`. Hay un ejemplo en `.env.example`.
 - ⚠️ El identificador de proyecto de `supabase/config.toml` **no coincide** con
@@ -391,7 +402,7 @@ En este orden:
   cambiar cada dato. Es la seguridad de verdad; la pantalla solo «oculta».
 - **Rama:** una copia de trabajo del programa. `main` es la que se publica.
 - **Vercel:** el servicio que publica la web.
-- **Lovable:** el editor con el que se creó la app; se sincroniza con `main`.
+- **Lovable:** el editor con el que se creó la app. Desde diciembre de 2026 ya no se usa ni queda nada suyo en el código.
 - **Edge Function:** un pequeño programa que se ejecuta en Supabase con permisos
   especiales (la usamos para crear cuentas de familias).
 - **CSV:** fichero de tabla que abre Excel.

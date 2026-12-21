@@ -6,8 +6,8 @@
 > justo después de publicar la rama en `main`.
 
 > ⚠️ **Estos ficheros NO se han aplicado.** Están aquí (y no en
-> `supabase/migrations/`) a propósito, para que ni Lovable ni `supabase db push`
-> los apliquen por accidente.
+> `supabase/migrations/`) a propósito, para que `supabase db push` no los
+> aplique por accidente.
 >
 > ⚠️ **No pases la rama `claude/magical-tesla-ndktb8` a `main` hasta aplicar
 > M1–M5.** El código de esa rama ya usa la base de datos final y fallaría con la
