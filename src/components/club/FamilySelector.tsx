@@ -1,15 +1,24 @@
 import { useState, useMemo, useEffect } from "react";
 import { useAuth, type FamilyChild } from "@/lib/auth-context";
 import { useMatches } from "@/hooks/use-matches";
-import { type MatchRow } from "@/lib/matches";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { UserCog, Baby, ShieldCheck, CalendarDays, ArrowLeft, LogOut, Trophy } from "lucide-react";
+import {
+  UserCog,
+  Baby,
+  ShieldCheck,
+  CalendarDays,
+  ArrowLeft,
+  LogOut,
+  Trophy,
+  Dumbbell,
+  Megaphone,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSignedPlayerDoc } from "@/lib/storage";
 import { AvatarUpload } from "./AvatarUpload";
 import { PinPad } from "./PinPad";
-import { todayLocalISO } from "@/lib/dates";
+import { weekRangeLocal } from "@/lib/dates";
 
 function initials(name: string) {
   return name
@@ -137,18 +146,14 @@ export function FamilySelector() {
       <div className="mx-auto max-w-4xl space-y-8">
         <div className="text-center">
           <div className="text-xs uppercase tracking-widest text-primary">SBT Maspalomas</div>
-          {family?.reference_code ? (
-            <>
-              <h1 className="mt-1 text-3xl font-black sm:text-4xl">
-                Cuenta {family.reference_code}
-              </h1>
-              <p className="mt-2 text-sm text-muted-foreground">Selecciona un perfil</p>
-            </>
-          ) : (
-            <>
-              <h1 className="mt-1 text-3xl font-black sm:text-4xl">Escoge tu avatar para entrar</h1>
-              <p className="mt-2 text-sm text-muted-foreground">Selecciona un perfil</p>
-            </>
+          <h1 className="mt-1 text-3xl font-black sm:text-4xl">Escoge tu avatar para entrar</h1>
+          {family?.reference_code && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              Cuenta{" "}
+              <span className="font-mono font-semibold text-foreground">
+                {family.reference_code}
+              </span>
+            </p>
           )}
         </div>
 
@@ -165,8 +170,8 @@ export function FamilySelector() {
           ))}
           {children.length === 0 && (
             <div className="col-span-1 rounded-2xl border border-dashed border-border bg-surface p-4 text-center text-xs text-muted-foreground sm:col-span-3">
-              Aún no hay hijos vinculados a esta cuenta. Completa el registro de usuario para
-              inscribir a tus hijos.
+              Aún no hay hijos vinculados a esta cuenta. Entra como adulto responsable y pulsa
+              «Añadir hijo/a» para inscribirlos.
             </div>
           )}
         </div>
@@ -335,90 +340,191 @@ function FamilyTeams({ children }: { children: FamilyChild[] }) {
   );
 }
 
+interface WeekItem {
+  key: string;
+  date: string;
+  time: string | null;
+  kind: "match" | "training";
+  childName: string;
+  detail: string;
+}
+
+interface PinnedNotice {
+  id: string;
+  title: string;
+  body: string | null;
+}
+
+/**
+ * Destacados bajo los avatares: partidos y entrenamientos de la familia en la
+ * semana en curso (lunes a domingo) y los avisos fijados del club en la Cartelera.
+ * Tiene en cuenta todos los equipos de cada hijo (principal + `player_teams`) y
+ * las convocatorias en las que le han «doblado».
+ */
 function FamilyAgenda({ children }: { children: FamilyChild[] }) {
   const { matches } = useMatches();
-  const [teams, setTeams] = useState<Array<{ id: string; name: string }>>([]);
+  const [teamsByChild, setTeamsByChild] = useState<Map<string, Set<string>>>(new Map());
+  const [trainings, setTrainings] = useState<WeekItem[]>([]);
+  const [notices, setNotices] = useState<PinnedNotice[]>([]);
+  const week = useMemo(() => weekRangeLocal(), []);
+  const childKey = children.map((c) => `${c.id}:${c.team_id ?? ""}`).join(",");
 
   useEffect(() => {
-    const keys = children.map((c) => c.team_id).filter(Boolean);
-    if (keys.length === 0) return;
-    supabase
-      .from("teams")
-      .select("id, name")
-      .then(({ data }) => {
-        if (data) setTeams(data);
+    if (children.length === 0) return;
+    let active = true;
+    const ids = children.map((c) => c.id);
+    (async () => {
+      const [ptRes, convRes, extraRes, annRes] = await Promise.all([
+        supabase.from("player_teams").select("player_id, team_id").in("player_id", ids),
+        supabase
+          .from("convocatorias")
+          .select("id, team_id, date, time, location, type")
+          .eq("type", "training")
+          .gte("date", week.start)
+          .lte("date", week.end),
+        supabase
+          .from("convocatoria_extra_players")
+          .select("convocatoria_id, player_id")
+          .in("player_id", ids),
+        supabase
+          .from("announcements")
+          .select("id, title, body")
+          .eq("pinned", true)
+          .order("created_at", { ascending: false })
+          .limit(3),
+      ]);
+      if (!active) return;
+      const byChild = new Map<string, Set<string>>();
+      children.forEach((c) => byChild.set(c.id, new Set(c.team_id ? [c.team_id] : [])));
+      (ptRes.data ?? []).forEach((r) => byChild.get(r.player_id)?.add(r.team_id));
+      setTeamsByChild(byChild);
+
+      const doubled = new Map<string, string[]>(); // convocatoria → hijos doblados
+      (extraRes.data ?? []).forEach((r) =>
+        doubled.set(r.convocatoria_id, [...(doubled.get(r.convocatoria_id) ?? []), r.player_id]),
+      );
+      const items: WeekItem[] = [];
+      (convRes.data ?? []).forEach((cv) => {
+        children.forEach((c) => {
+          const inTeam = !!cv.team_id && byChild.get(c.id)?.has(cv.team_id);
+          if (!inTeam && !(doubled.get(cv.id) ?? []).includes(c.id)) return;
+          items.push({
+            key: `t-${cv.id}-${c.id}`,
+            date: cv.date,
+            time: cv.time,
+            kind: "training",
+            childName: c.full_name,
+            detail: cv.location ? `Entrenamiento · ${cv.location}` : "Entrenamiento",
+          });
+        });
       });
-  }, [children]);
+      setTrainings(items);
+      setNotices((annRes.data ?? []) as PinnedNotice[]);
+    })();
+    return () => {
+      active = false;
+    };
+    // childKey resume `children`; week es fijo durante la vida del componente.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [childKey, week]);
 
   const items = useMemo(() => {
-    if (children.length === 0) return [];
-    const today = todayLocalISO();
-    const childTeamUuid = new Map<string, string | null>();
+    const rows: WeekItem[] = [...trainings];
     children.forEach((c) => {
-      const t = teams.find((x) => x.id === c.team_id);
-      childTeamUuid.set(c.id, t?.id ?? null);
-    });
-    const rows: { match: MatchRow; child: FamilyChild }[] = [];
-    children.forEach((c) => {
-      const uuid = childTeamUuid.get(c.id);
-      if (!uuid) return;
+      const teamIds = teamsByChild.get(c.id);
+      if (!teamIds) return;
       matches
-        .filter((m) => m.team_id === uuid && m.status === "scheduled" && m.match_date >= today)
-        .forEach((m) => rows.push({ match: m, child: c }));
+        .filter(
+          (m) =>
+            !!m.team_id &&
+            teamIds.has(m.team_id) &&
+            m.status === "scheduled" &&
+            m.match_date >= week.start &&
+            m.match_date <= week.end,
+        )
+        .forEach((m) =>
+          rows.push({
+            key: `m-${m.id}-${c.id}`,
+            date: m.match_date,
+            time: m.match_time,
+            kind: "match",
+            childName: c.full_name,
+            detail: `vs ${m.opponent} · ${m.is_home ? "en casa" : "fuera"}`,
+          }),
+        );
     });
-    return rows
-      .sort((a, b) =>
-        (a.match.match_date + (a.match.match_time ?? "")).localeCompare(
-          b.match.match_date + (b.match.match_time ?? ""),
-        ),
-      )
-      .slice(0, Math.max(children.length * 2, 3));
-  }, [matches, children, teams]);
+    return rows.sort((a, b) => (a.date + (a.time ?? "")).localeCompare(b.date + (b.time ?? "")));
+  }, [matches, children, teamsByChild, trainings, week]);
 
   if (children.length === 0) return null;
 
   return (
-    <div className="rounded-2xl border border-border bg-surface p-4">
-      <div className="mb-3 flex items-center gap-2">
-        <CalendarDays className="h-4 w-4 text-primary" />
-        <h3 className="text-sm font-black uppercase tracking-wide">PLAN SEMANAL</h3>
-        <span className="ml-auto rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold uppercase text-primary">
-          Semana en curso
-        </span>
-      </div>
-      {items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Sin partidos programados esta semana.</p>
-      ) : (
-        <ul className="space-y-2">
-          {items.map(({ match, child }) => (
-            <li
-              key={match.id + child.id}
-              className="flex items-start gap-3 rounded-lg border border-border bg-background p-3"
-            >
-              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/15 text-primary">
-                <Baby className="h-4 w-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-sm">
-                  <span className="font-semibold">
-                    {new Date(match.match_date).toLocaleDateString("es-ES", {
-                      weekday: "long",
-                      day: "2-digit",
-                      month: "short",
-                    })}
-                    {match.match_time ? ` · ${match.match_time}` : ""}
-                  </span>
-                  <span className="text-muted-foreground"> — juega </span>
-                  <span className="font-bold">{child.full_name.split(" ")[0]}</span>
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  vs {match.opponent} · {match.is_home ? "en casa" : "fuera"}
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
+    <div className="space-y-4">
+      {notices.length > 0 && (
+        <div className="rounded-2xl border border-warning/40 bg-warning/10 p-4">
+          <div className="mb-2 flex items-center gap-2">
+            <Megaphone className="h-4 w-4 text-warning" />
+            <h3 className="text-sm font-black uppercase tracking-wide">Avisos del club</h3>
+          </div>
+          <ul className="space-y-1.5">
+            {notices.map((n) => (
+              <li key={n.id} className="text-sm">
+                <span className="font-semibold">{n.title}</span>
+                {n.body && <span className="text-muted-foreground"> — {n.body}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
+
+      <div className="rounded-2xl border border-border bg-surface p-4">
+        <div className="mb-3 flex items-center gap-2">
+          <CalendarDays className="h-4 w-4 text-primary" />
+          <h3 className="text-sm font-black uppercase tracking-wide">Plan semanal</h3>
+          <span className="ml-auto rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold uppercase text-primary">
+            Semana en curso
+          </span>
+        </div>
+        {items.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Sin partidos ni entrenamientos programados esta semana.
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {items.map((it) => (
+              <li
+                key={it.key}
+                className="flex items-start gap-3 rounded-lg border border-border bg-background p-3"
+              >
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/15 text-primary">
+                  {it.kind === "match" ? (
+                    <Trophy className="h-4 w-4" />
+                  ) : (
+                    <Dumbbell className="h-4 w-4" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm">
+                    <span className="font-semibold">
+                      {new Date(`${it.date}T00:00:00`).toLocaleDateString("es-ES", {
+                        weekday: "long",
+                        day: "2-digit",
+                        month: "short",
+                      })}
+                      {it.time ? ` · ${it.time.slice(0, 5)}` : ""}
+                    </span>
+                    <span className="text-muted-foreground">
+                      {it.kind === "match" ? " — juega " : " — entrena "}
+                    </span>
+                    <span className="font-bold">{it.childName.split(" ")[0]}</span>
+                  </div>
+                  <div className="text-xs text-muted-foreground">{it.detail}</div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

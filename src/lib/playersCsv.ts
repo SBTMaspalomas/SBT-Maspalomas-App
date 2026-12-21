@@ -15,6 +15,8 @@ export interface ParsedPlayerRow {
   id_document_type: string | null;
   id_document_number: string | null;
   team: string | null; // nombre de equipo tal cual aparece en el CSV
+  /** Dorsal opcional (solo jugadores que ya lo tienen); requiere `team`. */
+  dorsal: number | null;
   errors: string[];
 }
 
@@ -32,12 +34,13 @@ export const CSV_HEADERS = [
   "tipo_documento",
   "numero_documento",
   "equipo",
+  "dorsal",
 ] as const;
 
 export const CSV_TEMPLATE = [
   CSV_HEADERS.join(","),
-  "Juan,Pérez García,2012-05-14,DNI,12345678A,Infantil A",
-  "Lucía,Santana Díaz,2010-11-02,NIE,X1234567L,Cadete B",
+  "Juan,Pérez García,2012-05-14,DNI,12345678A,Infantil A,7",
+  "Lucía,Santana Díaz,2010-11-02,NIE,X1234567L,Cadete B,",
 ].join("\n");
 
 /** Normaliza una cadena para comparaciones robustas (sin acentos, minúsculas). */
@@ -131,7 +134,14 @@ const HEADER_ALIASES: Record<string, string> = {
   dni: "numero_documento",
   equipo: "equipo",
   team: "equipo",
+  dorsal: "dorsal",
+  numero_dorsal: "dorsal",
+  n_dorsal: "dorsal",
 };
+
+/** Mismo rango que acepta la pantalla de Dorsales (DorsalManager). */
+export const DORSAL_MIN = 0;
+export const DORSAL_MAX = 999;
 
 function canonicalDocType(raw: string): string | null {
   const key = normalizeKey(raw);
@@ -170,6 +180,7 @@ export function parsePlayersCsv(text: string): CsvParseResult {
   const idxType = cols.indexOf("tipo_documento");
   const idxNumber = cols.indexOf("numero_documento");
   const idxTeam = cols.indexOf("equipo");
+  const idxDorsal = cols.indexOf("dorsal");
 
   const rows: ParsedPlayerRow[] = [];
   for (let i = 1; i < lines.length; i++) {
@@ -205,6 +216,18 @@ export function parsePlayersCsv(text: string): CsvParseResult {
       idxNumber >= 0 && (cells[idxNumber] ?? "").trim() ? cells[idxNumber].trim() : null;
     const team = idxTeam >= 0 && (cells[idxTeam] ?? "").trim() ? cells[idxTeam].trim() : null;
 
+    let dorsal: number | null = null;
+    const rawDorsal = idxDorsal >= 0 ? (cells[idxDorsal] ?? "").trim() : "";
+    if (rawDorsal) {
+      const n = Number(rawDorsal);
+      if (!/^\d+$/.test(rawDorsal) || n < DORSAL_MIN || n > DORSAL_MAX)
+        errors.push(
+          `Dorsal no válido: "${rawDorsal}" (número entre ${DORSAL_MIN} y ${DORSAL_MAX})`,
+        );
+      else if (!team) errors.push("El dorsal necesita un equipo");
+      else dorsal = n;
+    }
+
     rows.push({
       line: i + 1,
       full_name,
@@ -214,8 +237,20 @@ export function parsePlayersCsv(text: string): CsvParseResult {
       id_document_type,
       id_document_number,
       team,
+      dorsal,
       errors,
     });
+  }
+
+  // El dorsal es único dentro de cada equipo: se marcan las repeticiones del CSV.
+  const seenDorsal = new Map<string, number>();
+  for (const row of rows) {
+    if (row.dorsal === null || !row.team) continue;
+    const key = `${normalizeKey(row.team)}#${row.dorsal}`;
+    const firstLine = seenDorsal.get(key);
+    if (firstLine !== undefined)
+      row.errors.push(`Dorsal ${row.dorsal} repetido en el equipo (ya en la línea ${firstLine})`);
+    else seenDorsal.set(key, row.line);
   }
 
   return { rows, fatal: null };

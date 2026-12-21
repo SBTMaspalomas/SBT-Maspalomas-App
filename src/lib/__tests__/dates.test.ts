@@ -1,9 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { ageOn, deadlineToDate, localISODate, seasonFor } from "../dates";
+import { ageOn, deadlineToDate, localISODate, seasonFor, weekRangeLocal } from "../dates";
 
 describe("fechas", () => {
   it("formatea la fecha local como AAAA-MM-DD", () => {
     expect(localISODate(new Date(2026, 0, 5, 0, 30))).toBe("2026-01-05");
+  });
+
+  it("la semana va de lunes a domingo", () => {
+    // 2026-12-21 es lunes; 2026-12-27, domingo.
+    expect(weekRangeLocal(new Date(2026, 11, 21))).toEqual({
+      start: "2026-12-21",
+      end: "2026-12-27",
+    });
+    expect(weekRangeLocal(new Date(2026, 11, 24))).toEqual({
+      start: "2026-12-21",
+      end: "2026-12-27",
+    });
+    expect(weekRangeLocal(new Date(2026, 11, 27))).toEqual({
+      start: "2026-12-21",
+      end: "2026-12-27",
+    });
+    // Cruce de año.
+    expect(weekRangeLocal(new Date(2027, 0, 1))).toEqual({
+      start: "2026-12-28",
+      end: "2027-01-03",
+    });
   });
 
   it("calcula la edad cumplida", () => {

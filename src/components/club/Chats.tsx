@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { userMessage } from "@/lib/errors";
+import { uniqueChannelName } from "@/lib/realtime";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -367,23 +368,32 @@ export function Chats({ initialPrivateFamilyId, onConsumedPrivateChat }: ChatsPr
 
   const channel = channels.find((c) => c.id === active);
 
+  // La carga y la suscripción dependen solo de la IDENTIDAD del canal activo
+  // (tipo, equipo, familia), no del objeto `channel`: la lista de canales se
+  // recalcula varias veces mientras llegan equipos/configuración y cada vez crea
+  // objetos nuevos. Depender del objeto rehacía la suscripción en bucle.
+  const channelKind = channel?.kind;
+  const channelTeamId = channel?.teamId;
+  const channelFamilyId = channel?.familyId;
+  const userId = user?.id;
+
   // Load messages for active channel and subscribe realtime
   useEffect(() => {
-    if (!channel || !user) return;
+    if (!channelKind || !userId) return;
     let cancelled = false;
 
     (async () => {
-      if (channel.kind === "private" && channel.familyId) {
+      if (channelKind === "private" && channelFamilyId) {
         const { data } = await supabase
           .from("private_messages")
           .select("id, sender_id, receiver_family_id, message_text, is_read, created_at")
-          .eq("receiver_family_id", channel.familyId)
+          .eq("receiver_family_id", channelFamilyId)
           .order("created_at", { ascending: true });
         if (cancelled) return;
         setPrivateMsgs((data ?? []) as PrivateMsg[]);
         // Mark incoming as read (family reading admin msgs, or admin reading family msgs)
         const unread = (data ?? [])
-          .filter((m) => !m.is_read && m.sender_id !== user.id)
+          .filter((m) => !m.is_read && m.sender_id !== userId)
           .map((m) => m.id);
         if (unread.length) {
           supabase
@@ -398,10 +408,10 @@ export function Chats({ initialPrivateFamilyId, onConsumedPrivateChat }: ChatsPr
         let q = supabase
           .from("team_messages")
           .select("id, channel_type, team_id, sender_id, sender_name, message_text, created_at")
-          .eq("channel_type", channel.kind)
+          .eq("channel_type", channelKind)
           .order("created_at", { ascending: true })
           .limit(200);
-        if (channel.kind !== "broadcast" && channel.teamId) q = q.eq("team_id", channel.teamId);
+        if (channelKind !== "broadcast" && channelTeamId) q = q.eq("team_id", channelTeamId);
         const { data } = await q;
         if (cancelled) return;
         setGroupMsgs((data ?? []) as GroupMsg[]);
@@ -409,28 +419,28 @@ export function Chats({ initialPrivateFamilyId, onConsumedPrivateChat }: ChatsPr
       setTimeout(() => scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight }), 30);
     })();
 
-    // Realtime
-    const chName =
-      channel.kind === "private"
-        ? `private-${channel.familyId}`
-        : `team-${channel.kind}-${channel.teamId ?? "all"}`;
+    // Realtime (nombre único por suscripción: ver uniqueChannelName).
+    const baseName =
+      channelKind === "private"
+        ? `private-${channelFamilyId}`
+        : `team-${channelKind}-${channelTeamId ?? "all"}`;
     const ch = supabase
-      .channel(chName)
+      .channel(uniqueChannelName(baseName))
       .on(
         "postgres_changes",
-        channel.kind === "private"
+        channelKind === "private"
           ? {
               event: "INSERT",
               schema: "public",
               table: "private_messages",
-              filter: `receiver_family_id=eq.${channel.familyId}`,
+              filter: `receiver_family_id=eq.${channelFamilyId}`,
             }
-          : channel.teamId
+          : channelTeamId
             ? {
                 event: "INSERT",
                 schema: "public",
                 table: "team_messages",
-                filter: `team_id=eq.${channel.teamId}`,
+                filter: `team_id=eq.${channelTeamId}`,
               }
             : // Difusión: sin team_id, no filtramos por columna en el servidor. El filtro
               // por channel_type no entrega los eventos de forma fiable, así que
@@ -438,13 +448,13 @@ export function Chats({ initialPrivateFamilyId, onConsumedPrivateChat }: ChatsPr
               // filtramos por channel_type en el cliente, más abajo.
               { event: "INSERT", schema: "public", table: "team_messages" },
         (payload) => {
-          if (channel.kind === "private") {
+          if (channelKind === "private") {
             const msg = payload.new as PrivateMsg;
             setPrivateMsgs((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
           } else {
             const msg = payload.new as GroupMsg;
-            if (msg.channel_type !== channel.kind) return;
-            if (channel.teamId && msg.team_id !== channel.teamId) return;
+            if (msg.channel_type !== channelKind) return;
+            if (channelTeamId && msg.team_id !== channelTeamId) return;
             setGroupMsgs((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
           }
           setTimeout(
@@ -453,13 +463,16 @@ export function Chats({ initialPrivateFamilyId, onConsumedPrivateChat }: ChatsPr
           );
         },
       )
-      .subscribe();
+      .subscribe((status, err) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT")
+          console.error(`Chats: la suscripción en tiempo real falló (${status})`, err);
+      });
 
     return () => {
       cancelled = true;
       supabase.removeChannel(ch);
     };
-  }, [channel, user]);
+  }, [channelKind, channelTeamId, channelFamilyId, userId]);
 
   const send = useCallback(async () => {
     if (!user || !channel || !text.trim()) return;

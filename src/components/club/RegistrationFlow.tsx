@@ -4,7 +4,6 @@ import { Upload, CheckCircle2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Select,
@@ -18,6 +17,16 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { ageOn } from "@/lib/dates";
 import { isValidDocument, normalizeDocument } from "@/lib/validation";
+import {
+  EMPTY_CHILD,
+  childHasData,
+  childProblem,
+  childToPayload,
+  type ChildDraft,
+  type DocTypeOption,
+  type TeamOption,
+} from "@/lib/childDraft";
+import { ChildFields, DataSharingAuthorization, MinorAuthorizations } from "./ChildForm";
 import { checkUploadFile, dataUrlToBlob, uploadOwnDoc } from "@/lib/storage";
 import { userMessage } from "@/lib/errors";
 
@@ -37,7 +46,6 @@ import { userMessage } from "@/lib/errors";
 // -----------------------------------------------------------------------------
 
 type AdultType = "responsible" | "senior" | "coach" | "staff";
-type DocTypeOption = "DNI" | "NIE" | "Pasaporte";
 
 const ADULT_TYPE_HELP: Record<AdultType, string> = {
   responsible: "Registrarás tus datos y los de tu(s) hijo(s) menor(es).",
@@ -46,24 +54,6 @@ const ADULT_TYPE_HELP: Record<AdultType, string> = {
     "Te registras como adulto del club y solicitas ser entrenador. El club revisará la solicitud.",
   staff:
     "Te registras como adulto del club y solicitas el rol de staff. El club revisará la solicitud.",
-};
-
-interface ChildDraft {
-  firstName: string;
-  lastName: string;
-  birthDate: string;
-  docType: DocTypeOption;
-  docNumber: string;
-  teamId: string;
-}
-
-const EMPTY_CHILD: ChildDraft = {
-  firstName: "",
-  lastName: "",
-  birthDate: "",
-  docType: "DNI",
-  docNumber: "",
-  teamId: "",
 };
 
 const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -105,21 +95,11 @@ function FileButton({
   );
 }
 
-/** Valida un menor. Devuelve el mensaje de error o null. */
-function childProblem(c: ChildDraft): string | null {
-  if (!c.firstName.trim() || !c.lastName.trim()) return "Nombre y apellidos del menor";
-  if (!c.birthDate) return "Fecha de nacimiento del menor";
-  if (ageOn(c.birthDate) >= 18) return "El menor debe tener menos de 18 años";
-  if (c.docNumber.trim() && !isValidDocument(c.docType, c.docNumber))
-    return `El ${c.docType} del menor no es válido`;
-  return null;
-}
-
 export function RegistrationFlow({ onComplete }: { onComplete: () => void | Promise<void> }) {
   const { user, roles, family } = useAuth();
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [teams, setTeams] = useState<Array<{ id: string; name: string; category: string }>>([]);
+  const [teams, setTeams] = useState<TeamOption[]>([]);
 
   const [adult, setAdult] = useState({
     firstName: "",
@@ -200,9 +180,7 @@ export function RegistrationFlow({ onComplete }: { onComplete: () => void | Prom
     setStep(isResponsible ? 2 : 3);
   };
 
-  const currentChildHasData = Object.entries(currentChild).some(
-    ([k, v]) => k !== "docType" && String(v).trim() !== "",
-  );
+  const currentChildHasData = childHasData(currentChild);
 
   const addChild = (): boolean => {
     const problem = childProblem(currentChild);
@@ -274,14 +252,7 @@ export function RegistrationFlow({ onComplete }: { onComplete: () => void | Prom
         children: isResponsible
           ? [
               ...existingChildren.map((c) => ({ existing_player_id: c.id })),
-              ...children.map((c) => ({
-                first_name: c.firstName.trim(),
-                last_name: c.lastName.trim(),
-                birth_date: c.birthDate,
-                doc_type: c.docType,
-                doc_number: c.docNumber.trim() ? normalizeDocument(c.docNumber) : null,
-                team_id: c.teamId || null,
-              })),
+              ...children.map(childToPayload),
             ]
           : [],
         authorizations: {
@@ -484,74 +455,7 @@ export function RegistrationFlow({ onComplete }: { onComplete: () => void | Prom
                   ? "¿Tienes otro hijo/a que quieras inscribir?"
                   : "Datos del menor"}
               </p>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <Label htmlFor="child-first">Nombre</Label>
-                  <Input
-                    id="child-first"
-                    value={currentChild.firstName}
-                    onChange={(e) => setChildField("firstName", e.target.value)}
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="child-last">Apellidos</Label>
-                  <Input
-                    id="child-last"
-                    value={currentChild.lastName}
-                    onChange={(e) => setChildField("lastName", e.target.value)}
-                  />
-                </div>
-              </div>
-              <div>
-                <Label htmlFor="child-birth">Fecha de nacimiento</Label>
-                <Input
-                  id="child-birth"
-                  type="date"
-                  value={currentChild.birthDate}
-                  onChange={(e) => setChildField("birthDate", e.target.value)}
-                />
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <Label htmlFor="child-doctype">Tipo de documento</Label>
-                  <Select
-                    value={currentChild.docType}
-                    onValueChange={(v) => setChildField("docType", v as DocTypeOption)}
-                  >
-                    <SelectTrigger id="child-doctype">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="DNI">DNI</SelectItem>
-                      <SelectItem value="NIE">NIE</SelectItem>
-                      <SelectItem value="Pasaporte">Pasaporte</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label htmlFor="child-docnum">Número (si lo tiene)</Label>
-                  <Input
-                    id="child-docnum"
-                    value={currentChild.docNumber}
-                    onChange={(e) => setChildField("docNumber", e.target.value)}
-                  />
-                </div>
-              </div>
-              <div>
-                <Label htmlFor="child-team">Equipo solicitado</Label>
-                <Select
-                  value={currentChild.teamId}
-                  onValueChange={(v) => setChildField("teamId", v)}
-                >
-                  <SelectTrigger id="child-team">
-                    <SelectValue placeholder="Seleccionar equipo" />
-                  </SelectTrigger>
-                  <SelectContent>{teamOptions}</SelectContent>
-                </Select>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  El club confirmará el equipo según la edad y las plazas disponibles.
-                </p>
-              </div>
+              <ChildFields value={currentChild} onChange={setChildField} teams={teams} />
               <Button
                 onClick={() => addChild() && toast.success("Menor añadido")}
                 variant="outline"
@@ -627,54 +531,15 @@ export function RegistrationFlow({ onComplete }: { onComplete: () => void | Prom
             <div className="space-y-3 rounded bg-muted p-3">
               <p className="text-sm font-semibold">Autorizaciones</p>
               {isResponsible && (
-                <>
-                  <div className="flex items-start gap-2">
-                    <Checkbox
-                      id="auth-image"
-                      checked={docs.auth_image}
-                      onCheckedChange={(v) => setDocs((d) => ({ ...d, auth_image: v === true }))}
-                    />
-                    <Label htmlFor="auth-image" className="text-sm">
-                      Autorizo los derechos de imagen del menor en publicaciones del club.
-                    </Label>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <Checkbox
-                      id="auth-travel"
-                      checked={docs.auth_travel}
-                      onCheckedChange={(v) => setDocs((d) => ({ ...d, auth_travel: v === true }))}
-                    />
-                    <Label htmlFor="auth-travel" className="text-sm">
-                      Autorizo sus eventuales traslados en vehículos privados para partidos.
-                    </Label>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <Checkbox
-                      id="auth-medical"
-                      checked={docs.auth_medical}
-                      onCheckedChange={(v) => setDocs((d) => ({ ...d, auth_medical: v === true }))}
-                    />
-                    <Label htmlFor="auth-medical" className="text-sm">
-                      Autorizo su asistencia médica en casos de emergencia que así lo requieran a
-                      juicio de los adultos responsables del menor en ese momento.
-                    </Label>
-                  </div>
-                </>
-              )}
-              <div className="flex items-start gap-2 rounded border border-amber-500/50 bg-amber-500/10 p-3">
-                <Checkbox
-                  id="auth-data"
-                  checked={docs.auth_data_sharing}
-                  onCheckedChange={(v) => setDocs((d) => ({ ...d, auth_data_sharing: v === true }))}
+                <MinorAuthorizations
+                  value={docs}
+                  onChange={(field, checked) => setDocs((d) => ({ ...d, [field]: checked }))}
                 />
-                <Label htmlFor="auth-data" className="text-sm font-semibold text-foreground">
-                  (Obligatoria) Autorizo que se compartan nuestros datos personales con
-                  federaciones, seguros deportivos, entidades públicas de las que dependa nuestra
-                  actividad, compañías de transporte e instalaciones hoteleras en caso de viajes, y
-                  para cualquier otro uso legítimo requerido por el propio desarrollo de nuestra
-                  función esencial.
-                </Label>
-              </div>
+              )}
+              <DataSharingAuthorization
+                checked={docs.auth_data_sharing}
+                onChange={(checked) => setDocs((d) => ({ ...d, auth_data_sharing: checked }))}
+              />
             </div>
 
             <div>

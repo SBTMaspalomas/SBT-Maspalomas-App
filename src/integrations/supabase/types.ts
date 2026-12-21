@@ -671,6 +671,30 @@ export type Database = {
         };
         Relationships: [];
       };
+      payment_receipts: {
+        Row: {
+          id: string;
+          payment_id: string;
+          file_path: string;
+          uploaded_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          payment_id: string;
+          file_path: string;
+          uploaded_by?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          payment_id?: string;
+          file_path?: string;
+          uploaded_by?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       registrations: {
         Row: {
           requested_role: string | null;
@@ -1036,6 +1060,14 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      add_family_children: {
+        Args: { _payload: Json };
+        Returns: Json;
+      };
+      add_payment_receipt: {
+        Args: { _payment_id: string; _path: string };
+        Returns: undefined;
+      };
       can_access_channel: {
         Args: { _channel: string; _team_id: string | null };
         Returns: boolean;

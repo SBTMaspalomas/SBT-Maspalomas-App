@@ -27,6 +27,7 @@ import { MatchesManager } from "@/components/club/MatchesManager";
 import { ClubSettings } from "@/components/club/ClubSettings";
 import { RegistrationRequests } from "@/components/club/RegistrationRequests";
 import { ChangePinCard } from "@/components/club/ChangePinCard";
+import { AddChildrenDialog } from "@/components/club/AddChildrenDialog";
 import { useLogoUrl } from "@/hooks/use-branding";
 import {
   LayoutDashboard,
@@ -544,6 +545,32 @@ function usePendingRoleRequest(): string | null {
   return auth.roles.includes(requested) ? null : requested;
 }
 
+/**
+ * Mensajes privados del club a esta familia aún sin leer (aviso destacado del
+ * panel de adultos responsables). Solo se consulta si `familyId` está definido.
+ */
+function useUnreadClubMessages(familyId: string | null, userId: string | null): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!familyId || !userId) return;
+    let active = true;
+    supabase
+      .from("private_messages")
+      .select("id", { count: "exact", head: true })
+      .eq("receiver_family_id", familyId)
+      .eq("is_read", false)
+      .neq("sender_id", userId)
+      .then(({ count, error }) => {
+        if (error) console.error("count(private_messages sin leer)", error);
+        if (active) setN(count ?? 0);
+      });
+    return () => {
+      active = false;
+    };
+  }, [familyId, userId]);
+  return n;
+}
+
 function Home({ setView }: { setView: (v: View) => void }) {
   const auth = useAuth();
   const role = auth.role;
@@ -553,6 +580,11 @@ function Home({ setView }: { setView: (v: View) => void }) {
   const displayName = auth.fullName || auth.user?.email || "Usuario";
   const isAdultFamilyProfile = role === "family" && auth.activeProfile?.kind === "adult";
   const hasChildren = (auth.family?.children.length ?? 0) > 0;
+  const familyId = auth.family?.id ?? null;
+  const unreadClubMessages = useUnreadClubMessages(
+    role === "family" ? familyId : null,
+    auth.user?.id ?? null,
+  );
 
   return (
     <div className="space-y-4">
@@ -607,17 +639,42 @@ function Home({ setView }: { setView: (v: View) => void }) {
         </div>
       )}
 
+      {/* Familias: los accesos a Chats y Cuotas están en el menú; aquí solo se
+          destacan las comunicaciones importantes pendientes de revisar. */}
+      {role === "family" && unreadClubMessages > 0 && familyId && (
+        <button
+          onClick={() =>
+            window.dispatchEvent(new CustomEvent("open-private-chat", { detail: { familyId } }))
+          }
+          className="flex w-full items-start gap-3 rounded-xl border border-primary/40 bg-primary/10 p-4 text-left transition-colors hover:bg-primary/15"
+        >
+          <MessagesSquare className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+          <div>
+            <div className="font-semibold">
+              {unreadClubMessages === 1
+                ? "Tienes 1 mensaje del club sin leer"
+                : `Tienes ${unreadClubMessages} mensajes del club sin leer`}
+            </div>
+            <div className="text-xs text-muted-foreground">
+              Pulsa para abrir el chat privado con la administración.
+            </div>
+          </div>
+        </button>
+      )}
+
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <QuickAction
           onClick={() => setView("partidos")}
           title="Próximos partidos"
           desc={upcoming === null ? "Cargando…" : `${upcoming} programados`}
         />
-        <QuickAction
-          onClick={() => setView("chats")}
-          title="Chats del club"
-          desc="Equipo, familias y difusión"
-        />
+        {role !== "family" && (
+          <QuickAction
+            onClick={() => setView("chats")}
+            title="Chats del club"
+            desc="Equipo, familias y difusión"
+          />
+        )}
         {role === "admin" && (
           <>
             <QuickAction
@@ -641,11 +698,13 @@ function Home({ setView }: { setView: (v: View) => void }) {
         )}
         {(role === "family" || role === "senior") && (
           <>
-            <QuickAction
-              onClick={() => setView("pagos")}
-              title="Mis cuotas"
-              desc="Estado, cómo pagar y justificantes"
-            />
+            {role === "senior" && (
+              <QuickAction
+                onClick={() => setView("pagos")}
+                title="Mis cuotas"
+                desc="Estado, cómo pagar y justificantes"
+              />
+            )}
             <QuickAction
               onClick={() => setView("documentacion")}
               title="Mi documentación"
@@ -654,6 +713,8 @@ function Home({ setView }: { setView: (v: View) => void }) {
           </>
         )}
       </div>
+
+      {isAdultFamilyProfile && <AddChildrenDialog />}
 
       {isAdultFamilyProfile && hasChildren && <ChangePinCard />}
     </div>
