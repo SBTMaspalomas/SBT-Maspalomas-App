@@ -200,3 +200,32 @@ esté estabilizado.
 | Fase 4 — Código que depende de la BD (4.1–4.7, 4.9–4.11) | ✅ Hecho (asumiendo M1–M6). |
 | 4.8 Importador Excel de partidos | ⏳ Falta un fichero de ejemplo (decisión P9). |
 | P6 Descuento por hermanos | ⏳ Falta la regla del club. |
+
+---
+
+## 6. «Detalles a valorar» del club (revisión 2026-12-21)
+
+Contraste del documento del club con el código. Rama `claude/practical-ride-tdwsqv`;
+detalle técnico en [`PRODUCT_SPEC.md`](./PRODUCT_SPEC.md).
+
+| # | Detalle | Estado |
+|---|---|---|
+| 1 | «Registro federativo» → «Registro de usuario» | ✅ |
+| 2a | CSV: nombre y apellidos en dos columnas | ✅ |
+| 2b | CSV: dorsal opcional | ✅ Columna `dorsal` (§7.16-ter) |
+| 3 | Menú admin alineado a la izquierda | ✅ El menú ya lo está. ⏳ Falta que el club concrete si se refiere a otros títulos. |
+| 4 | Chats que no envían/reciben | ✅ Arreglado el fallo de suscripción en tiempo real (§7.12). ⏳ Falta confirmarlo con la base de datos real. |
+| 5 | Identificador «Nombre.A-00» | ⏳ **Decisión del club**: cambiarlo recalcula los códigos de todas las familias y, si afecta a los usuarios, cambia el usuario con el que entran las cuentas creadas por el club. |
+| 6 | Registro con nombre y apellidos, datos precargados | ✅ |
+| 7a | «Escoge tu avatar para entrar» | ✅ |
+| 7b | PIN con foco automático y oculto | ✅ |
+| 7c | Añadir hijos después del registro sin repetir datos del adulto | ✅ «Añadir hijo/a» (§7.1-bis). **Requiere aplicar la migración `20261221120000`.** |
+| 7d | Destacados semanales bajo los avatares | ✅ Partidos y entrenamientos de la semana + avisos fijados (§7.10) |
+| 7e | Inicio de adultos sin accesos repetidos; avisos sin revisar | ✅ (§6.3) |
+| 7f / 7h | «Talla equipación» / «Guardar talla» | ✅ |
+| 7g | Una única talla general | ⏳ **Decisión del club**: qué hacer con las tallas de chándal, polo, sudadera y mochila de los equipos que viajan. |
+| 7i | Icono de camiseta de tirantes | ✅ |
+| 8a | Elegir tipo de cuota, confirmar y bloquear | ⏳ **Decisión del club**: cómo se presentan las cuotas antes de elegir y si la elección se puede cambiar después. |
+| 8b | «Importe pendiente» / «Importe total» | ✅ |
+| 8c | Justificantes que no se pueden modificar | ✅ Historial `payment_receipts` (§7.3). **Requiere aplicar la migración `20261221120000`.** |
+| 8d | Tabla de cuotas (Fecha límite / Tres pagos / Pago único) | ✅ |

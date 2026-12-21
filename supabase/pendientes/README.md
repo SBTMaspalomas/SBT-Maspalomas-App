@@ -12,7 +12,24 @@
 > `supabase migration repair --status applied <versión>`, o `db push` intentaría
 > aplicarlos otra vez.
 
-Lo que sigue describe cómo se aplicaron, como referencia.
+## ⏳ Siguiente migración pendiente de aplicar (2026-12-21)
+
+`supabase/migrations/20261221120000_hijos_y_justificantes.sql` — «Añadir hijo/a»
+después del registro y justificantes de pago que no se pueden cambiar (detalle en
+`PRODUCT_SPEC.md` §8.10). **El código de la rama `claude/practical-ride-tdwsqv`
+depende de ella.**
+
+- Requiere M1–M6 (ya aplicadas). Es **aditiva e idempotente**: se puede repetir.
+- Se aplica igual que M1–M6: **copia de seguridad** → pegar el fichero completo
+  en el **editor SQL** de Supabase → ejecutar.
+- Aplicarla **en el mismo momento** en que se publique el código: con el código
+  nuevo y sin la migración, «Añadir hijo/a» y la subida de justificantes fallan;
+  con la migración y el código antiguo, la familia no puede subir justificantes
+  (se retira la actualización directa de `payments`).
+- Si más adelante se usa `supabase db push`, marcarla como aplicada con
+  `supabase migration repair --status applied 20261221120000`.
+
+Lo que sigue describe cómo se aplicaron M1–M6, como referencia.
 
 Explicación para no técnicos: [`GUIA_DECISIONES.md`](../../GUIA_DECISIONES.md).
 Detalle completo, pruebas y marcha atrás: [`PLAN_TECNICO.md`](../../PLAN_TECNICO.md),

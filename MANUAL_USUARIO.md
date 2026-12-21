@@ -5,6 +5,8 @@
 Este manual explica, paso a paso y sin tecnicismos, cómo funciona la aplicación del club y cómo hacer **todas** las tareas del día a día: dar de alta usuarios, crear equipos, añadir partidos, hacer convocatorias, cobrar cuotas, revisar documentos, comunicarte por los chats y mucho más.
 
 > **Versión actualizada (7-12-2026)** para la nueva versión de la app (rama `claude/magical-tesla-ndktb8`), que se publicará cuando el club actualice la base de datos. Novedades principales: PIN de adultos propio (ya no existe el «1234»), **Mi documentación**, **Solicitudes** de equipo y de rol, **pago único**, **datos de pago del club** y cuentas para **hermanos**. Las razones de cada cambio están en [`GUIA_DECISIONES.md`](./GUIA_DECISIONES.md).
+>
+> **Actualización (21-12-2026)** con los «detalles a valorar» del club: pantalla **«Escoge tu avatar para entrar»** con el **plan de la semana** y los **avisos del club**, botón **«Añadir hijo/a»**, **justificantes de pago que no se pueden cambiar**, columna **dorsal** en el CSV de jugadores y arreglo de los **chats**.
 
 Está pensado para que **cualquier persona** —aunque no tenga experiencia con aplicaciones— pueda gestionar el club con soltura. Si es la primera vez que la usas, lee primero los apartados **1**, **2** y **3**; luego ve directamente al apartado de tu rol.
 
@@ -37,6 +39,7 @@ Está pensado para que **cualquier persona** —aunque no tenga experiencia con 
    - 6.1 [Completar el registro federativo](#61-completar-el-registro-federativo)
    - 6.2 [Elegir perfil y el PIN de adultos](#62-elegir-perfil-y-el-pin-de-adultos)
    - 6.2-bis [Mi documentación](#62-bis-mi-documentación)
+   - 6.2-ter [Añadir otro hijo/a más tarde](#62-ter-añadir-otro-hijoa-más-tarde)
    - 6.3 [La Ficha Federativa](#63-la-ficha-federativa)
    - 6.4 [Las tallas de equipación](#64-las-tallas-de-equipación)
    - 6.5 [Pagar las cuotas y subir el justificante](#65-pagar-las-cuotas-y-subir-el-justificante)
@@ -87,12 +90,16 @@ Cada cuenta tiene un rol, que determina qué pantallas ve y qué puede hacer:
 
 ### 2.2 Los perfiles de familia (estilo "Netflix")
 
-Una cuenta de familia **no entra directamente** al panel. Primero muestra una pantalla de **"¿Quién está viendo?"**, parecida a las plataformas de películas, con:
+Una cuenta de familia **no entra directamente** al panel. Primero muestra la pantalla **«Escoge tu avatar para entrar»**, parecida a las plataformas de películas, con:
 
 - Un botón de **Adultos Responsables** (los padres/tutores), protegido con un **PIN de 4 dígitos**.
 - Un botón por **cada hijo/a**, con su foto, equipo y edad.
 
 Así, el niño puede entrar a "su" perfil para ver sus cosas, y los adultos entran al suyo (con PIN) para gestionar cuotas, documentos, etc.
+
+Debajo de los avatares hay unos **destacados** para verlo todo de un vistazo:
+- **Avisos del club**: los anuncios que el club ha **fijado** en la Cartelera.
+- **Plan semanal**: los **partidos** y **entrenamientos** de tus hijos en la semana en curso (de lunes a domingo).
 
 ### 2.3 El PIN de adultos
 
@@ -106,7 +113,7 @@ Es un **código de 4 números** que protege el perfil de los adultos dentro de u
 
 ### 2.4 El identificador (código) de cuenta
 
-Cada familia tiene un **código único** que la identifica, del estilo **`Perez.L-01`** (apellido, inicial y un número). Aparece en la cabecera y sirve de referencia cuando hablas con el club. Se genera solo; no hay que inventarlo.
+Cada familia tiene un **código único** que la identifica. Se forma con el **nombre del hijo/a mayor**, un punto, la **inicial de su apellido**, un guion y las **dos últimas cifras de su año de nacimiento**: «Luis Pérez Rosales», nacido en 2010, da **`Luis.P-10`**. Si ya existe, se le añade un número (`Luis.P-10-2`). Aparece en la cabecera y sirve de referencia cuando hablas con el club. Se genera solo; no hay que inventarlo.
 
 ### 2.5 Categorías y equipos "que viajan"
 
@@ -152,7 +159,7 @@ Si el club te ha **entregado un usuario y una contraseña temporal**, la primera
 
 Arriba a la derecha hay dos botones:
 
-- 🔁 **Cambiar de perfil** (solo familias con hijos): vuelve a la pantalla de "¿Quién está viendo?".
+- 🔁 **Cambiar de perfil** (solo familias con hijos): vuelve a la pantalla «Escoge tu avatar para entrar».
 - 🚪 **Cerrar sesión**: sale de tu cuenta.
 
 ---
@@ -208,11 +215,12 @@ Un CSV es una lista en formato de tabla que puedes preparar en Excel o Google Sh
 1. Ve a la pestaña **CSV**.
 2. Pulsa **"Descargar plantilla CSV"**: te bajas un archivo de ejemplo ya con las columnas correctas.
 3. Rellena la plantilla. Las columnas admitidas son:
-   - **nombre_completo** — *(la única obligatoria)*.
-   - **fecha_nacimiento** — en formato `AAAA-MM-DD` (ej. 2012-05-14) o `DD/MM/AAAA`.
+   - **nombre** y **apellidos** — *(obligatorias)*, en dos columnas distintas.
+   - **fecha_nacimiento** — *(obligatoria)*, en formato `AAAA-MM-DD` (ej. 2012-05-14) o `DD/MM/AAAA`.
    - **tipo_documento** — DNI, NIE, Pasaporte o "DNI tutor".
    - **numero_documento**.
    - **equipo** — el **nombre exacto** de un equipo que ya exista. La propia pantalla te **lista los equipos disponibles** para que sepas qué escribir.
+   - **dorsal** — *(opcional)*, solo para los jugadores que **ya tienen número** (los nuevos lo dejan vacío). Necesita que la fila tenga **equipo**, y no puede repetirse dentro del mismo equipo: si ya lo tiene otro jugador, la fila sale **con errores**.
 4. Sube el archivo. La app te muestra una **previsualización** que marca cada fila como **nuevo**, **duplicado** (ya existe ese documento o ese nombre; se omite) o **con errores**.
 5. Confirma. Solo se añaden las filas correctas.
 
@@ -334,7 +342,7 @@ Pulsa **«Emitir cuotas de temporada»**, elige la **temporada** (por ejemplo 20
 - Verás **estadísticas** (total / pendientes / pagados / rechazados) y el **dinero** total y ya cobrado.
 - La lista muestra cada pago con su jugador y equipo.
 - Puedes **filtrar** por temporada, estado (incluido **«Justificante en revisión»**: pagos con comprobante subido que esperan tu revisión), equipo o nombre, y **exportar a Excel** (CSV) lo que estés viendo.
-- Al abrir un pago, ves el **comprobante** que subió la familia y puedes marcarlo como **pagado**, **pendiente** o **rechazado**.
+- Al abrir un pago, ves **todos los justificantes** que ha subido la familia (del primero al último; ninguno se puede borrar ni sustituir) y puedes marcar el pago como **pagado**, **pendiente** o **rechazado**. Si lo **rechazas**, la familia podrá subir un justificante nuevo.
 
 ### 4.11 Crear partidos y el calendario
 
@@ -481,7 +489,7 @@ Al enviar, todo se guarda **de una sola vez** (si algo falla, no queda nada a me
 
 ### 6.2 Elegir perfil y el PIN de adultos
 
-Cada vez que entres verás **"¿Quién está viendo?"**:
+Cada vez que entres verás **«Escoge tu avatar para entrar»**:
 - Pulsa **Adultos Responsables** e introduce tu **PIN de 4 dígitos** para gestionar (cuotas, documentos…). La primera vez te pedirá **crearlo** (apartado 2.3).
 - Pulsa el perfil de un **hijo/a** para ver directamente sus cosas (jornada, calendario, chat de su equipo…).
 
@@ -495,6 +503,18 @@ Menú **→ Mi documentación** (dentro del perfil de adultos). Aquí ves, para 
 - Si hay que repetir la **firma**, pulsa **Volver a firmar**, firma en el recuadro y pulsa **Enviar firma**.
 - Lo que subas vuelve a quedar **En revisión** hasta que el club lo mire.
 
+### 6.2-ter Añadir otro hijo/a más tarde
+
+Si ya te registraste y quieres **inscribir a otro hijo/a**, no tienes que repetir tus datos:
+
+1. Entra en **Adultos Responsables** (con tu PIN).
+2. En **Inicio**, pulsa **«Añadir hijo/a»**.
+3. Rellena los datos del menor (puedes añadir varios a la lista), marca las autorizaciones y la **cesión de datos** (obligatoria) y pulsa **«Inscribir»**.
+
+Tus datos, tu documentación y tu firma ya están guardados. El nuevo hijo aparece en tu pantalla de avatares y queda pendiente de que el club **valide** su inscripción y **confirme** su equipo.
+
+En el **Inicio** de los adultos verás también un **aviso** si el club te ha escrito por el chat privado y no lo has leído; púlsalo para ir a la conversación. Los accesos a **Chats** y **Cuotas y pagos** están en el menú.
+
 ### 6.3 La Ficha Federativa
 
 Está al final de **Mi documentación** (dentro del perfil de adultos).
@@ -504,7 +524,7 @@ Está al final de **Mi documentación** (dentro del perfil de adultos).
 
 ### 6.4 Las tallas de equipación
 
-Menú **→ Tallas / Equipación**.
+Menú **→ Talla equipación**.
 
 - Rellena las tallas de cada hijo/a.
 - Si su equipo **viaja**, se te pedirá el **pack completo** (equipación reversible, chándal, polo, sudadera y mochila). Si solo juega liga local, se te pedirá **solo la equipación reversible**.
@@ -518,8 +538,9 @@ Menú **→ Cuotas y pagos** (dentro del perfil de adultos).
 - La tarjeta **"Cuota anual"** muestra los importes y fechas límite que corresponden a tus hijos (según su equipo).
 - Los pagos aparecen **agrupados por hijo y temporada**.
 - **¿Prefieres pagar de una vez?** Antes de que venza el primer plazo, pulsa **«Cambiar a pago único»**: los tres plazos se sustituyen por un único pago.
-- Verás un resumen de lo que está **al día** y lo **pendiente**, y tu **deuda** total.
-- Por cada cuota pendiente, puedes **subir el comprobante** del pago (una foto o PDF del justificante bancario). Una vez subido, aparece como **«Justificante en revisión»** hasta que el club lo confirme. Si el club lo rechaza, puedes subir otro.
+- Verás un resumen con el **Importe pendiente** y el **Importe total** (con lo que ya has pagado).
+- Por cada cuota pendiente, puedes **subir el justificante** del pago (una foto o PDF del abono bancario). Una vez subido, aparece como **«Justificante en revisión»** hasta que el club lo confirme.
+- **Los justificantes no se pueden cambiar ni borrar**: cada uno queda guardado en la cuota («Justificante 1», «Justificante 2»…) y puedes verlos cuando quieras. Solo si el club **rechaza** un justificante podrás **subir uno nuevo**; el anterior seguirá visible, marcado como «sustituido».
 
 ### 6.6 Lo que ve el jugador
 
@@ -615,7 +636,7 @@ Ese número ya lo tiene otro jugador del mismo equipo. Los dorsales son únicos 
 - **Rol**: el papel de cada persona en el club (administrador, entrenador, familia, jugador Senior, staff), que determina qué puede ver y hacer.
 - **Perfil**: dentro de una cuenta de familia, cada "usuario" que puede entrar: el de adultos (con PIN) y uno por cada hijo/a.
 - **PIN**: código de 4 números que protege el perfil de adultos de una familia.
-- **Código de cuenta**: identificador único de cada familia, tipo `Perez.L-01`.
+- **Código de cuenta**: identificador único de cada familia, tipo `Luis.P-10` (apartado 2.4).
 - **Registro federativo**: el alta oficial con datos, documentación y firma, obligatoria para las familias.
 - **Validación**: la revisión que hace el club de los documentos subidos, aprobándolos o rechazándolos.
 - **Convocatoria**: la citación de los jugadores a un entrenamiento o partido, a la que responden confirmando o reportando un problema.

@@ -2,7 +2,9 @@
 
 > Documento técnico-funcional que describe **todo lo implementado** en la aplicación de gestión del club de baloncesto **SBT Maspalomas** ("El Baloncesto en el Sur · Gran Canaria").
 >
-> Última revisión del código: **2026-12-21** (rama `claude/magical-tesla-ndktb8`). Esta revisión adapta **todo el código a la base de datos final** descrita en [`PLAN_TECNICO.md`](./PLAN_TECNICO.md) (migraciones M1–M6 de [`supabase/pendientes/`](./supabase/pendientes/README.md), **aplicadas el 2026-12-21** en el proyecto `kiifznmcpyvalupdtnrq`): registro en una sola transacción (RPC `complete_registration`) con validación de DNI/NIE y edad, solicitudes de rol y de equipo que confirma el admin («Solicitudes», §7.23), PIN de adultos cifrado con bloqueo y reseteo (§5.3), «Mi documentación» (§7.22), emisión de cuotas por temporada y pago único (§7.3), datos de pago del club (§7.21), convocatorias con doblado por RPC y vínculo con partido (§7.7), alta de hermanos en una sola cuenta (§7.20), eliminación del *store* de demostración (§8.1), cabeceras de seguridad, pruebas automáticas y CI (§11). El código está publicado en `main` (PR #29) y desde la PR #30 no depende de Lovable (§8.9). Las decisiones y sus alternativas, en lenguaje no técnico, están en [`GUIA_DECISIONES.md`](./GUIA_DECISIONES.md).
+> Última revisión del código: **2026-12-21** (rama `claude/practical-ride-tdwsqv`). Incorpora los **«detalles a valorar»** del club: arreglo del **tiempo real de los chats** (§7.12), columna **`dorsal`** en el CSV de jugadores (§7.16-ter), panel de familia con título «Escoge tu avatar para entrar» y **destacados semanales** (partidos, entrenamientos y avisos fijados; §7.10), inicio de adultos sin accesos repetidos y con **aviso de mensajes del club sin leer** (§6.3), **«Añadir hijo/a»** después del registro (RPC `add_family_children`; §7.1-bis), **historial de justificantes de pago no modificable** (tabla `payment_receipts`, RPC `add_payment_receipt`; §7.3), rótulos «Importe pendiente»/«Importe total» e icono de camiseta de tirantes (§7.18). Los cambios de base de datos están en la migración `20261221120000_hijos_y_justificantes.sql` (§8.10), que **hay que aplicar a mano** como M1–M6.
+>
+> Revisión previa: **2026-12-21** (rama `claude/magical-tesla-ndktb8`). Adapta **todo el código a la base de datos final** descrita en [`PLAN_TECNICO.md`](./PLAN_TECNICO.md) (migraciones M1–M6 de [`supabase/pendientes/`](./supabase/pendientes/README.md), **aplicadas el 2026-12-21** en el proyecto `kiifznmcpyvalupdtnrq`): registro en una sola transacción (RPC `complete_registration`) con validación de DNI/NIE y edad, solicitudes de rol y de equipo que confirma el admin («Solicitudes», §7.23), PIN de adultos cifrado con bloqueo y reseteo (§5.3), «Mi documentación» (§7.22), emisión de cuotas por temporada y pago único (§7.3), datos de pago del club (§7.21), convocatorias con doblado por RPC y vínculo con partido (§7.7), alta de hermanos en una sola cuenta (§7.20), eliminación del *store* de demostración (§8.1), cabeceras de seguridad, pruebas automáticas y CI (§11). El código está publicado en `main` (PR #29) y desde la PR #30 no depende de Lovable (§8.9). Las decisiones y sus alternativas, en lenguaje no técnico, están en [`GUIA_DECISIONES.md`](./GUIA_DECISIONES.md).
 >
 > Revisión anterior: **2026-07-23** (rama `claude/admin-dynamic-logo-dfdx41`). Incorpora el **logo del club dinámico y editable por el administrador**: pantalla «Configuración» (`LogoSettings.tsx`) donde el admin sube un fichero **PNG/JPG/GIF** al bucket público `branding`, cuya URL se guarda en la tabla clave/valor `app_settings` (`logo_url`) y se lee con el hook `useLogoUrl` en el login (anónimo) y la cabecera, sustituyendo el logo hardcodeado (§3, §7.21). Incorpora también el **acceso por nombre de usuario** además de por email (cuentas provisionadas por el club con email sintético `@sbtmaspalomas.local`; `src/lib/username.ts`, §5.4), la **provisión masiva de cuentas de familias** por el administrador (pantalla «Cuentas de familias»: genera usuario + contraseña temporal por jugador vía la Edge Function `admin-provision-parents`, las guarda en `provisioned_credentials` y permite copiarlas/exportarlas; `FamilyProvisioning.tsx`, §7.20), el **cambio de contraseña obligatorio en el primer acceso** de esas cuentas (`/set-password`, flag `must_change_password`; §5.5) y la **Cartelera del Club real** (tablón de anuncios con fijado y tiempo real sobre la tabla `announcements`, sustituyendo el placeholder anterior; `NewsBoard.tsx`, §7.13). Incorpora el **alta manual y la importación de jugadores** por el administrador (pantalla «Fichas jugadores»): alta manual, importación CSV con indicador de estructura y plantilla descargable, y vinculación masiva de fotos desde un ZIP donde el nombre de cada archivo es el identificador del jugador (`PlayerImport.tsx`, `src/lib/playersCsv.ts`, `src/lib/zip.ts`; §7.16-ter). Incorpora los chats por rol (Admin/Entrenadores/Staff) y su gestión por el administrador, los tipos de usuario adulto en el registro (Responsable/Senior/Entrenador/Staff), el soporte multi-equipo (`player_teams`), las cuotas editables y el **saneamiento de la Fase 0**. Añade las **Fases 2-5** del roadmap: convocatorias completas (mínimo federativo, roster con estado en vivo y "doblar" jugadores), **asistencia persistida en Supabase**, **Ficha Federativa PDF** integrada en el semáforo del validador, y **dorsales blindados por equipo + tallas de equipación** condicionales al nivel del equipo. Incorpora también la **documentación por jugador gestionada por el administrador**: ficha federativa cumplimentada, foto y documento de identidad subidos por el admin al bucket `player-docs`, y los campos de **tipo y número de documento** en `players` (pantalla «Fichas jugadores»). Incorpora además la **Fase 1 · Calendario/Partidos** (Módulo 6): tabla `matches` con RLS, creación manual de partidos (admin/coach), importación de Excel deshabilitada, y visualización real de jornada/calendario para todos los roles.
 >
@@ -171,6 +173,7 @@ Se han retirado «Registro federativo» como entrada de menú (ahora es el paso 
 - Aviso si el usuario tiene una **solicitud de rol pendiente** (entrenador/staff).
 - Tarjeta **Cambiar PIN** para el perfil adulto de una familia (`ChangePinCard`).
 - El perfil de Adultos Responsables muestra el código de cuenta (`reference_code`).
+- **Familias (2026-12-21):** el inicio de los Adultos Responsables **no repite** los accesos a «Chats» y «Cuotas y pagos» (están en el menú). En su lugar destaca las **comunicaciones importantes sin revisar**: si hay mensajes del club sin leer en el chat privado (`private_messages.is_read = false` de otro remitente), muestra un aviso que abre directamente esa conversación (evento `open-private-chat`). También muestra el botón **«Añadir hijo/a»** (§7.1-bis). Senior, staff, entrenador y admin conservan sus accesos rápidos.
 
 ---
 
@@ -203,6 +206,14 @@ Al enviar:
 7. Fijación del **rol principal** según el tipo elegido mediante la RPC `set_self_registration_role` (`SECURITY DEFINER`).
 8. Generación automática del **identificador de cuenta**: `Apellido.Inicial-NN` (secuencia incremental buscando prefijos existentes; ej. `Perez.L-01`).
 
+**Componentes compartidos (2026-12-21):** los campos de un menor (`ChildFields`), sus autorizaciones (`MinorAuthorizations`) y la cesión de datos obligatoria (`DataSharingAuthorization`) están en `src/components/club/ChildForm.tsx`; su validación (`childProblem`) y el formato para las RPC (`childToPayload`) en `src/lib/childDraft.ts`. Los usan el registro inicial y «Añadir hijo/a».
+
+### 7.1-bis Añadir hijo/a — `AddChildrenDialog.tsx` (adulto responsable)
+
+- Botón **«Añadir hijo/a»** en el inicio del perfil de Adultos Responsables. Abre un diálogo con los datos de uno o varios menores (nombre, apellidos, fecha de nacimiento, documento y equipo solicitado), sus autorizaciones y la cesión de datos obligatoria. **No** se vuelven a pedir los datos, documentos ni firma del adulto: se reutiliza su registro.
+- Llama a la RPC **`add_family_children(_payload)`** (`SECURITY DEFINER`), que exige que el usuario sea el responsable de una familia con registro de adulto, al menos un menor y la cesión de datos. El alta de cada menor (ficha en `players` + registro `minor` enlazado al del adulto con `parent_registration_id`) la hace la función interna **`_register_family_children`**, la misma que usa `complete_registration`; impide registrar dos veces a un menor que ya exista en la familia.
+- Al terminar se recarga la familia (`reloadFamily`): el nuevo hijo aparece en el selector de perfiles y queda pendiente de validación en «Validación docs.» y de equipo en «Solicitudes».
+
 **Firma digital — `SignaturePad.tsx`**: canvas 600×200 con captura por puntero (dedo/ratón), exporta PNG en data-URL, botón de borrado.
 
 ### 7.2 Validación documental — `ValidationConsole.tsx` (solo admin)
@@ -218,6 +229,8 @@ Consola de revisión de todos los `registrations`:
 ### 7.3 Gestión de pagos — `Payments.tsx`
 
 > **Actualización (2026-12-07) — sustituye a lo descrito abajo donde difiera.** `payments` añade `season`, `fee_type`, `installment_no` (0 = pago único, 1–3 = plazos) y `due_date` (M5). **Admin:** editor de tarifas (`fee_schedules`), **«Emitir cuotas de temporada»** (RPC `emit_season_fees(_season, _due_dates[3], _player_ids)`, plazos con fecha calculada con `deadlineToDate`), filtros por temporada, estado (incluido «Justificante en revisión»), equipo y búsqueda, **exportación CSV** (`src/lib/csvExport.ts`) y diálogo de detalle. **Familia/senior:** tarjeta **«Cómo pagar»** con IBAN (botón copiar), Bizum, concepto y titular de `app_settings` (§7.21), pagos agrupados por jugador y temporada, subida de justificante a `player-docs/<uid>/payments/<id>/…` mientras el pago no esté pagado (al resubir vuelve a revisión) y botón **«Cambiar a pago único»** antes del primer vencimiento (RPC `choose_single_payment`).
+
+> **Actualización (2026-12-21) — justificantes no modificables.** Cada justificante subido queda en la tabla **`payment_receipts`** (historial de solo lectura) mediante la RPC **`add_payment_receipt(_payment_id, _path)`**: solo para cuotas propias y no pagadas, con la ruta en `player-docs/<uid>/payments/…`, y **solo si no hay otro en revisión** (se admite uno nuevo cuando el club rechazó el anterior). La familia ya no puede actualizar `payments` directamente (se elimina la política `payments_update_own`) ni sobrescribir esos ficheros en Storage. La cuota guarda en `receipt_url` el último justificante, así que el filtro «Justificante en revisión» del admin no cambia. Familia y admin ven la lista de justificantes de cada cuota («Justificante 1, 2…», los anteriores marcados como «sustituido») con enlaces firmados. El resumen de la familia muestra **«Importe pendiente»** e **«Importe total»** (con lo ya pagado).
 
 Dos vistas según rol:
 
@@ -316,6 +329,8 @@ Detalle de cada fuente:
 
 > **Actualización (2026-12-07).** Modos *elegir perfil*, *introducir PIN* y *crear PIN* (§5.3). Equipos de los hijos por id (sin coincidencias por nombre). La agenda muestra solo partidos programados desde hoy.
 
+> **Actualización (2026-12-21).** Título fijo **«Escoge tu avatar para entrar»**, con el código de cuenta debajo. Debajo de los avatares, **destacados**: avisos del club (anuncios **fijados** de la Cartelera) y **Plan semanal** con los partidos programados y los **entrenamientos** (convocatorias `training`) de la **semana en curso** (lunes a domingo, `weekRangeLocal` en `src/lib/dates.ts`) de todos los equipos de cada hijo (`players.team_id` + `player_teams`) y de las convocatorias en que le han doblado.
+
 - Pantalla "¿Quién está viendo?" con el código de cuenta.
 - Tile de **Adultos Responsables** (abre teclado de **PIN OTP** de 4 dígitos).
 - Un tile por hijo/a, con avatar personalizable (`AvatarUpload`), equipo y edad calculada.
@@ -347,6 +362,8 @@ La construcción de la lista de canales depende del rol:
 **Estado efectivo de cada canal** (`lib/chatChannels.ts` + tabla `chat_channels`): cada canal puede estar `enabled`/deshabilitado y en estado `open` / `closed` / `archived`. La **ausencia de fila equivale a activo y abierto** (compatibilidad hacia atrás). El visor aplica esa configuración: oculta los deshabilitados y los archivados, y marca los cerrados como **solo lectura**. La gestión de estos estados la realiza el admin desde `ChatsManager` (§7.15).
 
 Reglas de acceso reforzadas en base de datos (RLS + función `user_can_access_team_channel`, ampliada para conceder acceso `admins→admin`, `coaches→coach`, `staff→staff`). La escritura además exige que el canal esté abierto (`chat_channel_open`). Marca de leídos en mensajes privados. Escucha el evento `open-private-chat` para saltar a la conversación con una familia concreta.
+
+> **Arreglo (2026-12-21) — mensajes que no llegaban.** `supabase.channel(nombre)` devuelve el canal existente si ya hay uno con ese nombre y `removeChannel` es asíncrono. Como la lista de canales se recalcula varias veces mientras se cargan equipos y configuración, la suscripción se rehacía con el mismo nombre y reutilizaba el canal anterior (aún uniéndose o ya cerrándose): o fallaba al añadir el escuchador o el cierre pendiente se llevaba la suscripción nueva. Ahora cada suscripción usa un nombre único (`uniqueChannelName`, `src/lib/realtime.ts`; también en `ConvocatoriesManager` y `NewsBoard`), el efecto depende solo de la identidad del canal (tipo, equipo, familia) y los fallos de suscripción se registran en consola.
 
 ### 7.13 Cartelera / Tablón — `NewsBoard.tsx` (todos los roles)
 
@@ -397,7 +414,7 @@ Cada archivo se sube al bucket `player-docs` en `players/${playerId}/${tipo}_${t
 Componente embebido en la parte superior de «Fichas jugadores» (`PlayerDocuments`) que permite al administrador dar de alta jugadores sin depender del registro federativo de las familias. Se organiza en tres pestañas:
 
 - **Manual**: un diálogo crea directamente una fila en `players` con `full_name` (obligatorio), `birth_date`, `id_document_type`, `id_document_number` y equipo. Si se elige equipo, se fija `players.team_id` y se inserta también en `player_teams` (equipo principal + soporte multi-equipo).
-- **CSV**: importación masiva desde un fichero de texto. Se muestra un **indicador de la estructura del CSV** (tabla de columnas, ejemplo y botón «Descargar plantilla CSV»). Columnas admitidas (cabecera obligatoria, con alias en español; separador `,` o `;` autodetectado): `nombre_completo` (única obligatoria), `fecha_nacimiento` (`AAAA-MM-DD` o `DD/MM/AAAA`), `tipo_documento` (`DNI`·`NIE`·`Pasaporte`·`DNI tutor`), `numero_documento` y `equipo` (se resuelve por nombre contra un equipo existente y crea el vínculo en `player_teams`). El indicador de estructura **lista los valores posibles de la columna `equipo`** (los equipos existentes cargados de `teams`, con su categoría) para que el admin sepa exactamente qué escribir. El parseo vive en `src/lib/playersCsv.ts`. Antes de importar se muestra una **previsualización** que clasifica cada fila en nuevo / duplicado (mismo nº de documento o mismo nombre ya existente → se omite) / con errores; solo se insertan las filas válidas.
+- **CSV**: importación masiva desde un fichero de texto. Se muestra un **indicador de la estructura del CSV** (tabla de columnas, ejemplo y botón «Descargar plantilla CSV»). Columnas admitidas (cabecera obligatoria, con alias en español; separador `,` o `;` autodetectado): `nombre` y `apellidos` (obligatorias, en dos columnas), `fecha_nacimiento` (obligatoria; `AAAA-MM-DD` o `DD/MM/AAAA`), `tipo_documento` (`DNI`·`NIE`·`Pasaporte`·`DNI tutor`), `numero_documento` y `equipo` (se resuelve por nombre contra un equipo existente y crea el vínculo en `player_teams`). El indicador de estructura **lista los valores posibles de la columna `equipo`** (los equipos existentes cargados de `teams`, con su categoría) para que el admin sepa exactamente qué escribir. Columna opcional **`dorsal`** (2026-12-21; alias `numero_dorsal`, `n_dorsal`): solo para jugadores que ya tienen número; exige equipo, número entre 0 y 999, se marcan como error los repetidos dentro del CSV y los que ya tiene otro jugador de ese equipo, y se asigna tras crear al jugador con la RPC `set_player_dorsal`. El parseo vive en `src/lib/playersCsv.ts`. Antes de importar se muestra una **previsualización** que clasifica cada fila en nuevo / duplicado (mismo nº de documento o mismo nombre ya existente → se omite) / con errores; solo se insertan las filas válidas.
 - **Fotos (ZIP)**: vinculación masiva de fotos. El admin sube un ZIP y **el nombre de cada archivo debe ser el identificador del jugador**: su `numero_documento` (recomendado) o su nombre completo (también se admite el `id` UUID); la comparación ignora mayúsculas, acentos y las carpetas internas del ZIP. El ZIP se lee **sin dependencias externas** con `src/lib/zip.ts` (parseo del *central directory* + `DecompressionStream('deflate-raw')` para las entradas *deflate*). Cada imagen (JPG/PNG/WebP, máx. 5 MB) se sube a `players/${playerId}/photo_${timestamp}.${ext}` en `player-docs` y se persiste en `players.photo_url`. Al finalizar se muestra un resumen por archivo (vinculada / sin coincidencia / con error).
 
 Todas estas operaciones se apoyan en las políticas RLS ya existentes: `players_admin_all` / "Admins manage all players" (INSERT/UPDATE de `players`), `player_teams_admin_all` (INSERT en `player_teams`) y `player_docs_admin_all` (subida al bucket). No se han añadido tablas, columnas ni migraciones nuevas.
@@ -414,6 +431,7 @@ Todas estas operaciones se apoyan en las políticas RLS ya existentes: `players_
 Formulario de tallas por jugador **condicional al nivel del equipo**:
 - Si alguno de los equipos del jugador tiene `teams.travels = true` (**"equipo que viaja"**, configurable en `TeamsManager`), se muestra el **pack completo**: equipación reversible, chándal, polo de paseo, sudadera y mochila reglamentaria.
 - Si el jugador solo juega liga local, se muestra **solo la equipación reversible**.
+- Junto al nombre de cada jugador se muestra un icono de **camiseta de tirantes** (`TankTopIcon.tsx`, propio porque la librería de iconos no lo trae).
 - Las tallas se guardan (upsert por `player_id`) en la tabla `equipment_sizes`. La familia gestiona las de sus hijos/as; el jugador Senior las suyas (`selfPlayerId`). Admin/coach pueden leerlas (para la futura logística de pedidos del Módulo 9 completo).
 
 ### 7.19 Partidos / Calendario — `MatchesManager.tsx` (admin/coach gestionan; resto lectura)
@@ -491,7 +509,8 @@ Tablas con **Row Level Security (RLS)** activada:
 | `chat_channels` | Config/estado de cada canal (`channel_key`, `kind`, `enabled`, `status`) | Lectura autenticados; gestión solo admin |
 | `private_messages` | Mensajes privados admin↔familia | Solo admin y familia receptora; admin puede borrar |
 | `registrations` | Registros federativos (adulto/menor, docs, autorizaciones, estados por documento, `federativa_pdf_url`/`federativa_status`) | Admin gestiona todo; cada usuario ve/inserta/**actualiza** los suyos (`user_id = auth.uid()`) |
-| `payments` | Cuotas y pagos (importe, periodo, estado, comprobante) | Admin gestiona; familia/jugador ven y actualizan los suyos (por `family_id` o `players.user_id`) |
+| `payments` | Cuotas y pagos (importe, periodo, estado, comprobante) | Admin gestiona; familia/jugador ven los suyos (por `family_id` o `players.user_id`) y aportan justificante solo vía RPC `add_payment_receipt` |
+| `payment_receipts` | Historial de justificantes por cuota (`payment_id`, `file_path`, `uploaded_by`) | Admin y familia/jugador dueños de la cuota **leen**; nadie lo modifica ni borra; se añade solo vía `add_payment_receipt` |
 | `fee_schedules` | Importes y fechas límite de cada tipo de cuota (senior/federado/escuela) | Admin edita; todos leen |
 | `convocatorias` | Convocatorias de entreno/partido (+ `min_players`) | Admin/coach gestionan; autenticados leen |
 | `convocatoria_responses` | Respuestas de jugadores a convocatorias | Admin/coach todo; jugador/familia gestionan la suya |
@@ -509,6 +528,8 @@ Estas tablas están **versionadas en `supabase/migrations/`** desde el saneamien
 - `clear_my_provisioned_password()` — RPC `SECURITY DEFINER` que el propio padre/tutor ejecuta en su primer acceso para **invalidar su contraseña temporal** (pone `temp_password = NULL`, `used = true`) en `provisioned_credentials`.
 - `has_role(user, role)` — helper `SECURITY DEFINER` usado en las políticas RLS.
 - `set_self_registration_role()` — RPC `SECURITY DEFINER` que fija el rol principal del propio usuario al terminar el registro (responsable/senior/coach/staff).
+- `add_family_children(_payload)` — RPC `SECURITY DEFINER`: el adulto responsable ya registrado inscribe más menores (§7.1-bis). Usa la función interna `_register_family_children`, compartida con `complete_registration` y no ejecutable por el cliente.
+- `add_payment_receipt(_payment_id, _path)` — RPC `SECURITY DEFINER`: añade un justificante al historial y lo deja en revisión (§7.3).
 - `set_player_dorsal(_player_id, _team_id, _dorsal)` — RPC `SECURITY DEFINER` que fija el dorsal de un jugador en un equipo (upsert en `player_teams`); solo admin/coach, con dorsal único por equipo.
 - `compute_family_reference_code()` + trigger `refresh_family_reference_code` — genera el código de familia a partir del hijo mayor.
 - `derive_age_category()` — deriva `U12` / `U14+` a partir de la categoría del equipo.
@@ -564,6 +585,14 @@ Añadidas de forma aditiva e idempotente, coherentes con las políticas RLS exis
 
 En `supabase/pendientes/` (ver su [README](./supabase/pendientes/README.md)), **fuera** de `supabase/migrations/`. Se aplicaron a mano desde el editor SQL, por lo que no constan en el historial de migraciones de Supabase (ver el README antes de usar `supabase db push`): M1 esquema y nombre/apellidos · M2 equipos como `uuid` · M3 integridad, índices y `convocatorias.match_id` · M4 seguridad (RLS, guardas, admin protegido, `author_name`) · M5 `complete_registration`, solicitudes, `family_pins`, cuotas por temporada, `list_players_for_doubling`, caducidad de credenciales · M6 cierre. **El código depende de ellas.**
 
+### 8.10 Migración de los «detalles a valorar» (2026-12-21) — **pendiente de aplicar**
+
+`supabase/migrations/20261221120000_hijos_y_justificantes.sql`, aditiva e idempotente, que **requiere M1–M6**:
+- `_register_family_children` (interna), `complete_registration` recreada para usarla (mismo comportamiento) y nueva `add_family_children`.
+- Tabla `payment_receipts` con RLS de solo lectura, relleno con los justificantes ya existentes, RPC `add_payment_receipt`, eliminación de `payments_update_own` y política de Storage `player_docs_update_own_folder` que excluye `<uid>/payments/…`.
+
+Se probó en un PostgreSQL 16 local tras aplicar todas las migraciones y M1–M6: se aplica dos veces sin errores y se comprobaron los casos de éxito y de rechazo de ambas RPC, que la familia no puede cambiar cuotas ni el historial, y que los justificantes no se pueden sobrescribir en Storage. Como M1–M6, se aplica **pegándola en el editor SQL** de Supabase. **El código de esta rama depende de ella** para «Añadir hijo/a» y para subir justificantes: hay que aplicarla al publicar el código.
+
 ---
 
 ## 9. Reglas de negocio destacadas
@@ -577,6 +606,8 @@ En `supabase/pendientes/` (ver su [README](./supabase/pendientes/README.md)), **
 - **PIN de adulto** por familia, cifrado, con bloqueo de 5 minutos tras 5 fallos y reseteo por el admin (§5.3). Sin PIN por defecto.
 - **Roles y equipos solicitados**: entrenador/staff y el equipo de cada jugador se solicitan en el registro y los confirma el admin (§7.23).
 - **Cuotas**: tres plazos por temporada o pago único antes del primer vencimiento (§7.3).
+- **Justificantes de pago**: no se pueden sustituir ni borrar; solo se aporta uno nuevo si el club rechazó el anterior, y todos quedan en el historial (§7.3).
+- **Hijos después del registro**: el adulto responsable inscribe más hijos sin repetir sus datos (§7.1-bis).
 - **Documentos privados**: se guarda la ruta en Storage y se muestran con enlaces firmados temporales.
 - **Canal de difusión**: solo escriben admin/coach; las familias lo tienen en modo lectura.
 - **Ciclo de vida de los chats**: el admin puede activar/desactivar, cerrar (solo lectura), archivar (ocultar) o eliminar cualquier canal; la ausencia de configuración equivale a activo y abierto.
@@ -654,7 +685,7 @@ src/
 │       ├── route.tsx          # Guard de sesión
 │       └── index.tsx          # ClubApp (app principal)
 ├── components/
-│   ├── club/                  # Módulos de dominio (24 componentes)
+│   ├── club/                  # Módulos de dominio (33 componentes)
 │   │   ├── RegistrationFlow.tsx   ValidationConsole.tsx
 │   │   ├── Payments.tsx           CuotaAnual.tsx
 │   │   ├── Chats.tsx              ChatsManager.tsx
@@ -670,6 +701,8 @@ src/
 │   │   ├── MyDocuments.tsx        RegistrationRequests.tsx
 │   │   ├── ClubSettings.tsx       LogoSettings.tsx
 │   │   ├── PinPad.tsx             ChangePinCard.tsx
+│   │   ├── ChildForm.tsx          AddChildrenDialog.tsx
+│   │   ├── TankTopIcon.tsx
 │   └── ui/                    # shadcn/ui (primitivas)
 ├── lib/
 │   ├── auth-context.tsx       # AuthProvider + perfiles de familia + roles
@@ -680,6 +713,8 @@ src/
 │   ├── chatChannels.ts        # Claves/estado efectivo de canales de chat
 │   ├── username.ts            # Login unificado email / nombre de usuario
 │   ├── playersCsv.ts, zip.ts, matches.ts
+│   ├── childDraft.ts          # Datos/validación de un menor (registro y «Añadir hijo/a»)
+│   ├── realtime.ts            # Nombres únicos para suscripciones en tiempo real
 │   └── utils.ts, error-*.ts
 ├── hooks/
 │   ├── use-matches.ts, use-branding.ts
@@ -696,4 +731,4 @@ supabase/pendientes/           # Migraciones M1–M6, aplicadas a mano el 2026-1
 
 ---
 
-*Documento generado a partir del análisis del código fuente. Última revisión: 2026-12-21 (rama `claude/magical-tesla-ndktb8`). El plan de trabajo pendiente vive en [`ROADMAP.md`](./ROADMAP.md).*
+*Documento generado a partir del análisis del código fuente. Última revisión: 2026-12-21 (rama `claude/practical-ride-tdwsqv`). El plan de trabajo pendiente vive en [`ROADMAP.md`](./ROADMAP.md).*
