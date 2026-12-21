@@ -50,6 +50,23 @@ export function FamilySelector() {
 
   const family = auth.family;
   const children = family?.children ?? [];
+  const adultName = auth.fullName?.trim() || "Adulto responsable";
+  // ¿La familia ya tiene PIN? null = desconocido (no se bloquea nada). Si no lo
+  // tiene, hay que crearlo antes de entrar en ningún perfil (también los de hijos).
+  const [pinSet, setPinSet] = useState<boolean | null>(null);
+  const needsPin = pinSet === false;
+
+  useEffect(() => {
+    let active = true;
+    supabase.rpc("has_adult_pin").then(({ data, error }) => {
+      if (!active) return;
+      if (error) console.error("has_adult_pin", error);
+      setPinSet(error ? null : data === true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const back = () => {
     setMode("pick");
@@ -119,7 +136,7 @@ export function FamilySelector() {
             <ShieldCheck className="h-10 w-10" />
           </div>
           <div>
-            <h2 className="text-2xl font-black">Adultos Responsables</h2>
+            <h2 className="text-2xl font-black">{adultName}</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {!creating && "Introduce el PIN de 4 dígitos para acceder."}
               {creating && !firstPin && "Elige un PIN de 4 dígitos para proteger este perfil."}
@@ -146,7 +163,9 @@ export function FamilySelector() {
       <div className="mx-auto max-w-4xl space-y-8">
         <div className="text-center">
           <div className="text-xs uppercase tracking-widest text-primary">SBT Maspalomas</div>
-          <h1 className="mt-1 text-3xl font-black sm:text-4xl">Escoge tu avatar para entrar</h1>
+          <h1 className="mt-1 text-3xl font-black sm:text-4xl">
+            {needsPin ? "Bienvenido a vuestro espacio familiar" : "Escoge tu avatar para entrar"}
+          </h1>
           {family?.reference_code && (
             <p className="mt-2 text-sm text-muted-foreground">
               Cuenta{" "}
@@ -157,16 +176,38 @@ export function FamilySelector() {
           )}
         </div>
 
+        {needsPin && (
+          <div className="mx-auto max-w-xl rounded-xl border border-primary/40 bg-primary/10 p-4 text-center text-sm">
+            <p className="font-semibold">Antes de seguir, entra en tu avatar ({adultName}).</p>
+            <p className="mt-1 text-muted-foreground">
+              Crearás tu PIN de 4 dígitos: así tus hijos podrán entrar en su perfil, pero no en el
+              tuyo.
+            </p>
+          </div>
+        )}
+
         <div className="mx-auto grid grid-cols-2 gap-4 sm:grid-cols-4">
           <ProfileTile
-            label="Adultos Responsables"
-            sub="PIN protegido"
+            label={adultName}
+            sub={needsPin ? "Pulsa para crear tu PIN" : "Adulto responsable · PIN"}
             tone="primary"
-            icon={<UserCog className="h-10 w-10" />}
-            onClick={() => setMode("pin")}
+            highlight={needsPin}
+            icon={
+              auth.fullName ? (
+                <span className="text-2xl font-black sm:text-3xl">{initials(auth.fullName)}</span>
+              ) : (
+                <UserCog className="h-10 w-10" />
+              )
+            }
+            onClick={() => setMode(needsPin ? "create" : "pin")}
           />
           {children.map((c) => (
-            <ChildTile key={c.id} child={c} onClick={() => auth.selectChild(c.id)} />
+            <ChildTile
+              key={c.id}
+              child={c}
+              disabled={needsPin}
+              onClick={() => auth.selectChild(c.id)}
+            />
           ))}
           {children.length === 0 && (
             <div className="col-span-1 rounded-2xl border border-dashed border-border bg-surface p-4 text-center text-xs text-muted-foreground sm:col-span-3">
@@ -196,12 +237,15 @@ function ProfileTile({
   sub,
   icon,
   tone,
+  highlight,
   onClick,
 }: {
   label: string;
   sub?: string;
   icon: React.ReactNode;
   tone?: "primary" | "child";
+  /** Resalta el avatar (p. ej. cuando falta crear el PIN). */
+  highlight?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -210,7 +254,7 @@ function ProfileTile({
       className="group flex flex-col items-center gap-2 rounded-2xl p-3 transition-transform hover:-translate-y-1"
     >
       <div
-        className={`grid h-24 w-24 place-items-center rounded-2xl shadow-lg ring-2 ring-transparent transition-all group-hover:ring-primary sm:h-28 sm:w-28 ${
+        className={`grid h-24 w-24 place-items-center rounded-2xl shadow-lg ring-2 transition-all group-hover:ring-primary sm:h-28 sm:w-28 ${highlight ? "animate-pulse ring-primary" : "ring-transparent"} ${
           tone === "primary"
             ? "bg-gradient-to-br from-primary to-primary/60 text-primary-foreground"
             : "bg-gradient-to-br from-surface-elevated to-surface text-foreground"
@@ -228,7 +272,16 @@ function ProfileTile({
   );
 }
 
-function ChildTile({ child, onClick }: { child: FamilyChild; onClick: () => void }) {
+function ChildTile({
+  child,
+  disabled,
+  onClick,
+}: {
+  child: FamilyChild;
+  /** Sin PIN de adultos todavía: no se puede entrar en el perfil del menor. */
+  disabled?: boolean;
+  onClick: () => void;
+}) {
   const age = ageFrom(child.birth_date);
   const [teamName, setTeamName] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -257,10 +310,14 @@ function ChildTile({ child, onClick }: { child: FamilyChild; onClick: () => void
   }, [child.id]);
 
   return (
-    <div className="group flex flex-col items-center gap-2 rounded-2xl p-3 transition-transform hover:-translate-y-1">
+    <div
+      className={`group flex flex-col items-center gap-2 rounded-2xl p-3 transition-transform ${disabled ? "opacity-50" : "hover:-translate-y-1"}`}
+    >
       <div className="relative">
         <button
           onClick={onClick}
+          disabled={disabled}
+          title={disabled ? "Primero crea tu PIN en tu avatar" : undefined}
           className="grid h-24 w-24 place-items-center rounded-2xl bg-gradient-to-br from-success/70 to-primary/60 text-primary-foreground shadow-lg ring-2 ring-transparent transition-all group-hover:ring-primary sm:h-28 sm:w-28 overflow-hidden"
         >
           {signedAvatar ? (
@@ -276,7 +333,7 @@ function ChildTile({ child, onClick }: { child: FamilyChild; onClick: () => void
           onUploaded={(url) => setAvatarUrl(url)}
         />
       </div>
-      <button onClick={onClick} className="text-center">
+      <button onClick={onClick} disabled={disabled} className="text-center">
         <div className="text-sm font-bold">{child.full_name}</div>
         <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
           {teamName ?? (child.team_id ? "Cargando..." : "SIN EQUIPO")}

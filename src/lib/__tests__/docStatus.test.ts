@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeOverallStatus, docState, requiredDocs } from "../docStatus";
+import { computeOverallStatus, docFieldsFor, docState, requiredDocs } from "../docStatus";
 
 const adultComplete = {
   type: "adult",
@@ -14,8 +14,23 @@ const adultComplete = {
 };
 
 describe("semáforo de documentación", () => {
-  it("al menor solo se le pide la ficha federativa", () => {
+  it("al menor se le pide la ficha federativa; su foto y documento cuentan si se suben", () => {
     expect(requiredDocs({ type: "minor" })).toEqual(["federativa_status"]);
+    expect(requiredDocs({ type: "minor", photo_url: "p", dni_back_url: "b" })).toEqual([
+      "photo_status",
+      "dni_back_status",
+      "federativa_status",
+    ]);
+  });
+
+  it("la familia aporta foto y documento de todos; la firma solo del adulto", () => {
+    expect(docFieldsFor("minor")).toEqual([
+      "photo_status",
+      "dni_front_status",
+      "dni_back_status",
+      "federativa_status",
+    ]);
+    expect(docFieldsFor("adult")).toContain("signature_status");
   });
 
   it("al adulto la federativa solo le cuenta si la ha subido", () => {

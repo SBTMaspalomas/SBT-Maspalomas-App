@@ -11,8 +11,8 @@ import { uploadOwnDoc, dataUrlToBlob } from "@/lib/storage";
 import { userMessage } from "@/lib/errors";
 import {
   computeOverallStatus,
+  docFieldsFor,
   docState,
-  requiredDocs,
   DOC_LABELS,
   DOC_URL_FIELD,
   type DocField,
@@ -62,20 +62,17 @@ const STATE_UI: Record<DocStatus | "missing", { label: string; cls: string; icon
     },
   };
 
-/** Documentos que la familia puede volver a aportar desde aquí (la ficha federativa
- * tiene su propio apartado más abajo). */
-const SELF_SERVICE: DocField[] = [
-  "photo_status",
-  "dni_front_status",
-  "dni_back_status",
-  "signature_status",
-];
+/** Documentos que la familia aporta desde cada tarjeta: los de `docFieldsFor`
+ * salvo la ficha federativa, que tiene su propio apartado más abajo. */
+const selfServiceFields = (type: string): DocField[] =>
+  docFieldsFor(type).filter((f) => f !== "federativa_status");
 
 /**
- * «Mi documentación»: estado de cada documento de mis registros (el mío y el de
- * mis hijos), motivo de rechazo y opción de volver a subir lo que falte o se haya
- * rechazado. Al subir un documento vuelve a quedar «En revisión» (lo garantiza la
- * base de datos, no solo esta pantalla).
+ * «Documentación»: documentos de toda la familia (el adulto y cada hijo/a):
+ * estado, motivo de rechazo y opción de subir lo que falte o sustituir lo que no
+ * esté aprobado. Al subir un documento vuelve a quedar «En revisión» y uno ya
+ * aprobado no se puede cambiar (lo garantiza la base de datos, registrations_guard,
+ * no solo esta pantalla).
  */
 export function MyDocuments() {
   const { user } = useAuth();
@@ -134,10 +131,12 @@ export function MyDocuments() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-bold">Mi documentación</h2>
+          <h2 className="text-lg font-bold">Documentación</h2>
           <p className="text-sm text-muted-foreground">
-            Estado de tus documentos y los de tus hijos. Si alguno está rechazado o sin aportar,
-            puedes subirlo aquí.
+            {rows.some((r) => r.type === "minor")
+              ? "Documentos de toda la familia: los tuyos y los de cada hijo/a."
+              : "Tus documentos."}{" "}
+            Puedes subir lo que falte y sustituir lo ya subido mientras el club no lo haya validado.
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={load} disabled={loading} aria-label="Recargar">
@@ -152,7 +151,7 @@ export function MyDocuments() {
       {rows.map((reg) => {
         const overall = computeOverallStatus(reg);
         const O = STATE_UI[overall];
-        const fields = requiredDocs(reg).filter((f) => SELF_SERVICE.includes(f));
+        const fields = selfServiceFields(reg.type);
         return (
           <Card key={reg.id}>
             <CardHeader className="pb-2">
@@ -176,7 +175,8 @@ export function MyDocuments() {
               )}
               {reg.type === "minor" && (
                 <p className="text-xs text-muted-foreground">
-                  Para los menores solo se pide la ficha federativa firmada (apartado de abajo).
+                  Foto y documento de identidad del menor (si lo tiene). Su ficha federativa firmada
+                  se sube en el apartado de abajo.
                 </p>
               )}
               {fields.map((field) => {

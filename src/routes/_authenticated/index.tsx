@@ -111,7 +111,7 @@ const NAV: { id: View; label: string; icon: typeof LayoutDashboard; roles: MenuR
   },
   {
     id: "documentacion",
-    label: "Mi documentación",
+    label: "Documentación",
     icon: FileText,
     roles: ["family", "senior", "staff"],
   },
@@ -707,8 +707,12 @@ function Home({ setView }: { setView: (v: View) => void }) {
             )}
             <QuickAction
               onClick={() => setView("documentacion")}
-              title="Mi documentación"
-              desc="Estado de tus documentos y ficha federativa"
+              title="Documentación"
+              desc={
+                isAdultFamilyProfile
+                  ? "Documentos de toda la familia y fichas federativas"
+                  : "Estado de tus documentos y ficha federativa"
+              }
             />
           </>
         )}

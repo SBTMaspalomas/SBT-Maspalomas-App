@@ -3,8 +3,9 @@
 // Qué documentos se exigen (decisión por defecto, ver GUIA_DECISIONES.md · D3):
 //  · Adulto: foto, documento de identidad (delante y detrás) y firma. La ficha
 //    federativa solo cuenta si se ha subido (la necesitan los jugadores senior).
-//  · Menor:  la ficha federativa firmada. Su foto y su documento los gestiona el
-//    club en «Fichas jugadores».
+//  · Menor:  la ficha federativa firmada. Su foto y su documento (delante y
+//    detrás) los aporta la familia desde el registro o «Documentación» y cuentan
+//    para el semáforo en cuanto se suben (muchos menores no tienen documento).
 
 export type DocStatus = "pending" | "approved" | "rejected";
 
@@ -41,9 +42,20 @@ export const DOC_LABELS: Record<DocField, string> = {
 export type RegistrationDocs = { type: string } & Partial<Record<DocField, string | null>> &
   Partial<Record<UrlField, string | null>>;
 
+/** Documentos de identidad que la familia aporta de cada persona (adulto o menor). */
+export const IDENTITY_DOCS: DocField[] = ["photo_status", "dni_front_status", "dni_back_status"];
+
+/** Documentos que se pueden aportar y revisar en un registro, según su tipo. */
+export function docFieldsFor(type: string): DocField[] {
+  return type === "minor"
+    ? [...IDENTITY_DOCS, "federativa_status"]
+    : [...IDENTITY_DOCS, "signature_status", "federativa_status"];
+}
+
 /** Documentos que cuentan para el semáforo de un registro. */
 export function requiredDocs(reg: RegistrationDocs): DocField[] {
-  if (reg.type === "minor") return ["federativa_status"];
+  if (reg.type === "minor")
+    return [...IDENTITY_DOCS.filter((f) => !!reg[DOC_URL_FIELD[f]]), "federativa_status"];
   const fields: DocField[] = [
     "photo_status",
     "dni_front_status",

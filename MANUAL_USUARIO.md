@@ -36,9 +36,9 @@ Está pensado para que **cualquier persona** —aunque no tenga experiencia con 
    - 4.15 [Configuración: datos de pago y logo del club](#415-configuración-datos-de-pago-y-logo-del-club)
 5. [Guía del ENTRENADOR](#5-guía-del-entrenador)
 6. [Guía de la FAMILIA (padres y tutores)](#6-guía-de-la-familia-padres-y-tutores)
-   - 6.1 [Completar el registro federativo](#61-completar-el-registro-federativo)
+   - 6.1 [Completar el registro](#61-completar-el-registro)
    - 6.2 [Elegir perfil y el PIN de adultos](#62-elegir-perfil-y-el-pin-de-adultos)
-   - 6.2-bis [Mi documentación](#62-bis-mi-documentación)
+   - 6.2-bis [Documentación](#62-bis-documentación)
    - 6.2-ter [Añadir otro hijo/a más tarde](#62-ter-añadir-otro-hijoa-más-tarde)
    - 6.3 [La Ficha Federativa](#63-la-ficha-federativa)
    - 6.4 [Las tallas de equipación](#64-las-tallas-de-equipación)
@@ -92,7 +92,7 @@ Cada cuenta tiene un rol, que determina qué pantallas ve y qué puede hacer:
 
 Una cuenta de familia **no entra directamente** al panel. Primero muestra la pantalla **«Escoge tu avatar para entrar»**, parecida a las plataformas de películas, con:
 
-- Un botón de **Adultos Responsables** (los padres/tutores), protegido con un **PIN de 4 dígitos**.
+- El avatar del **adulto responsable**, con **su nombre**, protegido con un **PIN de 4 dígitos**.
 - Un botón por **cada hijo/a**, con su foto, equipo y edad.
 
 Así, el niño puede entrar a "su" perfil para ver sus cosas, y los adultos entran al suyo (con PIN) para gestionar cuotas, documentos, etc.
@@ -105,7 +105,7 @@ Debajo de los avatares hay unos **destacados** para verlo todo de un vistazo:
 
 Es un **código de 4 números** que protege el perfil de los adultos dentro de una cuenta de familia, para que los menores no accedan a la parte de gestión (pagos, datos personales…).
 
-- **No hay PIN por defecto.** La primera vez que pulses «Adultos Responsables», la app te pedirá **crear** tu PIN (dos veces, para no equivocarte).
+- **No hay PIN por defecto.** Al terminar el registro, la app te pide **entrar en tu avatar (con tu nombre) y crear** tu PIN (dos veces, para no equivocarte). Hasta que lo crees, los avatares de tus hijos no se pueden abrir.
 - Puedes **cambiarlo** desde la pantalla de **Inicio** del perfil de adultos (tarjeta «Cambiar PIN»).
 - Si te equivocas **5 veces**, se bloquea **5 minutos**.
 - Si lo olvidas, pide al club que lo **restablezca**; la próxima vez crearás uno nuevo.
@@ -113,7 +113,7 @@ Es un **código de 4 números** que protege el perfil de los adultos dentro de u
 
 ### 2.4 El identificador (código) de cuenta
 
-Cada familia tiene un **código único** que la identifica. Se forma con el **nombre del hijo/a mayor**, un punto, la **inicial de su apellido**, un guion y las **dos últimas cifras de su año de nacimiento**: «Luis Pérez Rosales», nacido en 2010, da **`Luis.P-10`**. Si ya existe, se le añade un número (`Luis.P-10-2`). Aparece en la cabecera y sirve de referencia cuando hablas con el club. Se genera solo; no hay que inventarlo.
+Cada familia tiene un **código único** que la identifica. Se forma con el **nombre del primer hijo/a que inscribiste**, un punto, la **inicial de su apellido**, un guion y las **dos últimas cifras de su año de nacimiento**: «Luis Pérez Rosales», nacido en 2010, da **`Luis.P-10`**. Si ya existe, se le añade un número (`Luis.P-10-2`). Aparece en la cabecera y sirve de referencia cuando hablas con el club. Se genera solo; no hay que inventarlo.
 
 ### 2.5 Categorías y equipos "que viajan"
 
@@ -304,11 +304,11 @@ Cada archivo puede pesar hasta 5 MB. La lista muestra indicadores de qué docume
 Menú **→ Validación docs.** Aquí revisas la documentación que **suben las familias** al registrarse y decides si es correcta.
 
 1. Arriba tienes **filtros**: todos / pendientes / aprobados / rechazados, con un contador de cada uno.
-2. Cada registro muestra sus documentos. A un **adulto** se le piden **foto**, **documento por delante y por detrás** y **firma** (y la **Ficha Federativa** si la ha subido). A un **menor** solo se le pide la **Ficha Federativa** (su foto y su DNI los gestiona el club en «Fichas jugadores»).
+2. Cada registro muestra sus documentos. A un **adulto** se le piden **foto**, **documento por delante y por detrás** y **firma** (y la **Ficha Federativa** si la ha subido). De un **menor** ves la **foto** y el **documento por delante y por detrás** que haya subido la familia, y la **Ficha Federativa**. Se exige la Ficha Federativa; la foto y el documento del menor cuentan en cuanto la familia los sube (muchos menores no tienen DNI). Lo que el club guarda en «Fichas jugadores» es aparte.
 3. Puedes **aprobar o rechazar cada documento por separado**. Si rechazas uno, puedes escribir el **motivo**.
 4. El **estado global** se calcula solo: si algo está rechazado → *rechazado*; si todo está aprobado → *aprobado*; si no, *pendiente*.
 5. Si está todo bien, pulsa **"Aprobar todos"** (aprueba lo que se pide y está subido).
-6. Cuando rechazas algo, la familia lo ve en **«Mi documentación»** con el motivo y puede volver a subirlo; entonces vuelve a aparecer como pendiente.
+6. Cuando rechazas algo, la familia lo ve en **«Documentación»** con el motivo y puede volver a subirlo; entonces vuelve a aparecer como pendiente.
 
 > La Ficha Federativa solo cuenta para el estado global cuando ya se ha subido su PDF; mientras no exista, no bloquea la aprobación del resto. Las imágenes se ven en vista previa; la ficha federativa, al ser PDF, se abre con **"Abrir PDF"**.
 
@@ -467,39 +467,41 @@ Puedes **publicar anuncios** en la Cartelera (4.13) y participar en el chat de t
 
 Como familia gestionas a tus hijos/as: su registro, sus documentos, sus cuotas y su día a día.
 
-### 6.1 Completar el registro federativo
+### 6.1 Completar el registro
 
-La **primera vez** que entres, la app te pedirá completar el registro federativo. **No podrás usar el panel hasta terminarlo.** Es un asistente de **3 pasos**:
+La **primera vez** que entres, la app te pedirá completar el registro. **No podrás usar el panel hasta terminarlo.** Si eres adulto responsable, tiene **2 pasos**:
 
-**Paso 1 — Tus datos (el adulto):**
+**Paso 1 — Tus datos (el adulto que se registra):**
 - Nombre, apellidos, tipo y número de documento (**DNI, NIE o Pasaporte**), fecha de nacimiento, teléfono y email. La app comprueba que la **letra del DNI/NIE** sea correcta y que seas **mayor de edad**.
-- Un selector de **tipo de usuario**. Elige **"Adulto responsable de un menor"** si vienes a apuntar a tus hijos. (Las otras opciones son para jugadores Senior y para quien quiera **solicitar** ser entrenador o staff.)
+- Un selector de **tipo de usuario**. Elige **"Adulto responsable de un menor"** si vienes a apuntar a tus hijos. (Las otras opciones son para jugadores Senior y para quien quiera **solicitar** ser entrenador o staff; para ellos el registro termina en este paso.)
+- **Tu documentación**: **tu** documento por delante y por detrás y tu foto. ¡Ojo! Aquí van **tus** documentos, no los de tus hijos (esos se piden en el paso 2). Si ahora no los tienes, podrás subirlos después desde «Documentación».
+- La **autorización obligatoria de cesión de datos** y tu **firma** con el dedo (o el ratón). Si te equivocas, puedes borrar y repetir.
+- Pulsa **«Continuar»**.
 
 **Paso 2 — Tus hijos/as:**
-- Añade uno o varios menores: nombre, apellidos, fecha de nacimiento (debe ser **menor de 18**), documento y el **equipo que solicitas**. El club confirmará el equipo; hasta entonces tu hijo no aparece en él.
-- Si el club ya había dado de alta a tu hijo, aparece como **«Ya registrado»**: solo tienes que confirmarlo.
-- Puedes añadir varios y borrar los que quieras de la lista.
+- Rellena los datos de tu hijo/a: nombre, apellidos, fecha de nacimiento (debe ser **menor de 18**), documento y el **equipo que solicitas**. El club confirmará el equipo; hasta entonces tu hijo no aparece en él. **El primer hijo que inscribas da nombre a vuestro espacio familiar** (código de cuenta, apartado 2.4).
+- Si los tienes a mano, sube **sus documentos**: foto, documento por delante y por detrás. Si no, podrás subirlos después desde «Documentación».
+- ¿Tienes otro hijo/a? Pulsa **«Guardar y añadir otro hijo/a»** y repite. Puedes quitar de la lista los que quieras.
+- Si el club ya había dado de alta a tu hijo, aparece como **«Ya registrado»**; también puedes adjuntar sus documentos.
+- Marca las **autorizaciones de los menores**: derechos de imagen, traslados en coches particulares y asistencia médica de urgencia.
+- Pulsa **«Volver al espacio familiar»**. («Atrás» te lleva al paso 1 sin perder nada.)
 
-**Paso 3 — Documentación y autorizaciones:**
-- Sube la **foto de carnet**, el **DNI por delante** y el **DNI por detrás**.
-- Marca las **autorizaciones**: derechos de imagen, traslados en coches particulares, asistencia médica de urgencia (para menores) y la **autorización obligatoria de cesión de datos** a federación, seguros, etc.
-- **Firma con el dedo** (o el ratón) en el recuadro de firma. Si te equivocas, puedes borrar y repetir.
-
-Al enviar, todo se guarda **de una sola vez** (si algo falla, no queda nada a medias y puedes volver a intentarlo) y queda a la espera de que el club **valide** los documentos y **confirme** los equipos. Se te genera automáticamente el **código de cuenta** (apartado 2.4).
+Al enviar, todo se guarda **de una sola vez** (si algo falla, no queda nada a medias y puedes volver a intentarlo) y queda a la espera de que el club **valide** los documentos y **confirme** los equipos. Entrarás en vuestro **espacio familiar**, con el avatar de cada uno (el tuyo, con tu nombre, y el de cada hijo). **Antes de seguir, entra en tu avatar y crea tu PIN** (apartado 2.3).
 
 ### 6.2 Elegir perfil y el PIN de adultos
 
 Cada vez que entres verás **«Escoge tu avatar para entrar»**:
-- Pulsa **Adultos Responsables** e introduce tu **PIN de 4 dígitos** para gestionar (cuotas, documentos…). La primera vez te pedirá **crearlo** (apartado 2.3).
+- Pulsa **tu avatar** (con tu nombre) e introduce tu **PIN de 4 dígitos** para gestionar (cuotas, documentos…). La primera vez te pedirá **crearlo** (apartado 2.3).
 - Pulsa el perfil de un **hijo/a** para ver directamente sus cosas (jornada, calendario, chat de su equipo…).
 
 Puedes cambiar la **foto** de cada perfil de hijo pulsando sobre su avatar. Para volver a esta pantalla en cualquier momento, usa el botón 🔁 **"Cambiar de perfil"** de arriba a la derecha.
 
-### 6.2-bis Mi documentación
+### 6.2-bis Documentación
 
-Menú **→ Mi documentación** (dentro del perfil de adultos). Aquí ves, para ti y para cada hijo, el estado de cada documento: **Sin aportar**, **En revisión**, **Aprobado** o **Rechazado** (con el **motivo**).
+Menú **→ Documentación** (dentro del perfil de adultos). Aquí están los documentos de **toda la familia**: una tarjeta para ti y otra para cada hijo/a, con el estado de cada documento: **Sin aportar**, **En revisión**, **Aprobado** o **Rechazado** (con el **motivo**).
 
-- Si un documento falta o está rechazado, pulsa **Subir** o **Sustituir** y elige el archivo (foto o PDF, máximo 10 MB).
+- De cada uno puedes subir la **foto** y el **documento por delante y por detrás**. Si falta, pulsa **Subir**; si ya está subido y el club aún no lo ha aprobado (o lo ha rechazado), pulsa **Sustituir** (foto o PDF, máximo 10 MB). Así puedes corregir, por ejemplo, un documento que subiste por error en el sitio de otra persona.
+- Lo que el club ya ha **aprobado** no se puede cambiar.
 - Si hay que repetir la **firma**, pulsa **Volver a firmar**, firma en el recuadro y pulsa **Enviar firma**.
 - Lo que subas vuelve a quedar **En revisión** hasta que el club lo mire.
 
@@ -517,7 +519,7 @@ En el **Inicio** de los adultos verás también un **aviso** si el club te ha es
 
 ### 6.3 La Ficha Federativa
 
-Está al final de **Mi documentación** (dentro del perfil de adultos).
+Está al final de **Documentación** (dentro del perfil de adultos).
 
 - **Descargar la ficha de tu hijo/a**: cuando el club haya subido la ficha federativa cumplimentada, aquí podrás descargarla en PDF por cada jugador. Si aún no está, verás "Aún no disponible".
 - **Subir la ficha firmada**: tras el reconocimiento médico, sube aquí el PDF firmado. Verás una etiqueta con su estado: **en revisión**, **aprobada** o **rechazada**.
@@ -568,11 +570,11 @@ Cuando el entrenador cita al equipo, el jugador lo ve en **"Mis Convocatorias"**
 
 Un jugador **mayor de 18 años** que se apunta él mismo. En el registro (apartado 6.1, Paso 1) elige el tipo **"Jugador Senior (+18)"**. No gestiona menores: se registra como jugador de sí mismo.
 
-Como Senior, tu menú incluye: Inicio, Cartelera, Partidos, Mi documentación (con la ficha federativa), Mis Convocatorias, Talla equipación, Cuotas y pagos y Chats. En el registro **solicitas tu equipo**, y el club lo confirma. En la práctica:
+Como Senior, tu menú incluye: Inicio, Cartelera, Partidos, Documentación (con la ficha federativa), Mis Convocatorias, Talla equipación, Cuotas y pagos y Chats. En el registro **solicitas tu equipo**, y el club lo confirma. En la práctica:
 
 - **Mis Convocatorias**: confirmas o reportas problemas igual que en el apartado 6.7.
 - **Cuotas y pagos**: ves **tu** cuota (tipo Senior) y subes tu comprobante.
-- **Mi documentación** (con la ficha federativa) y **Tallas**: gestionas las tuyas.
+- **Documentación** (con la ficha federativa) y **Tallas**: gestionas las tuyas.
 - **Chats**: participas en los de tus equipos y en la difusión.
 
 ---
@@ -584,7 +586,7 @@ El Staff (delegados, directiva u otras funciones) tiene un acceso sencillo, cent
 - **Registro:** el staff también completa el registro al entrar (marcando «Staff (solicitud)»); el club le concede el rol en Solicitudes.
 - **Inicio** y **Cartelera**: consulta avisos y novedades del club.
 - **Partidos**: consulta el calendario.
-- **Mi documentación**: el estado de tus documentos.
+- **Documentación**: el estado de tus documentos.
 - **Chats**: la **Difusión** del club (solo lectura) y, si el club los tiene activos, los canales de staff.
 
 El Staff no gestiona cuotas ni menores.

@@ -29,6 +29,23 @@ depende de ella.**
 - Si más adelante se usa `supabase db push`, marcarla como aplicada con
   `supabase migration repair --status applied 20261221120000`.
 
+## ⏳ Y después: registro familiar y documentación de la familia (2026-12-21)
+
+`supabase/migrations/20261221130000_registro_familia_documentos.sql` — documentos
+de los hijos en el registro, identificador de la familia a partir del primer hijo
+inscrito y `has_adult_pin()` (detalle en `PRODUCT_SPEC.md` §8.11). **El código de
+la rama `claude/sharp-allen-cjp888` depende de ella.**
+
+- Requiere M1–M6 **y la migración anterior** (`20261221120000`): aplicarla
+  **después**. Es **aditiva e idempotente** (solo `CREATE OR REPLACE`).
+- Se aplica igual: **copia de seguridad**, pegar el fichero completo en el
+  **editor SQL** de Supabase y ejecutar.
+- Sin ella, el registro funciona, pero no se guardan los documentos de los hijos
+  adjuntados en el registro (se pueden subir después desde «Documentación») y el
+  espacio familiar no puede saber si falta crear el PIN.
+- Si más adelante se usa `supabase db push`, marcarla como aplicada con
+  `supabase migration repair --status applied 20261221130000`.
+
 Lo que sigue describe cómo se aplicaron M1–M6, como referencia.
 
 Explicación para no técnicos: [`GUIA_DECISIONES.md`](../../GUIA_DECISIONES.md).

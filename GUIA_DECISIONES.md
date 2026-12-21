@@ -60,7 +60,7 @@ detalle, en [`PLAN_TECNICO.md`](./PLAN_TECNICO.md) (sección 5).
   sea válido (la letra de control), que el adulto sea mayor de edad y que el
   menor no lo sea. Todo se guarda de una sola vez: si algo falla, no queda un
   registro a medias.
-- **«Mi documentación».** Nueva sección donde cada familia ve el estado de cada
+- **«Documentación»** (antes «Mi documentación»). Sección donde cada familia ve el estado de cada
   documento (sin aportar, en revisión, aprobado o rechazado), el motivo si se
   ha rechazado, y puede volver a subirlo.
 - **PIN de adultos de verdad.** Ya no existe el PIN fijo «1234». Cada familia
@@ -255,8 +255,11 @@ Cada ficha sigue el mismo formato:
 - **Qué hace ahora:**
   - **Adultos:** foto, documento de identidad por las dos caras y firma. La ficha
     federativa solo cuenta si la han subido (la necesitan los senior).
-  - **Menores:** solo la ficha federativa firmada. Su foto y su DNI los gestiona
-    el club en «Fichas jugadores».
+  - **Menores:** la ficha federativa firmada. Desde diciembre de 2026 la familia
+    también aporta su **foto** y su **documento por las dos caras** (en el registro
+    o en «Documentación») y el club los valida. Cuentan para el semáforo **en
+    cuanto se suben**, porque muchos menores no tienen DNI; si el club quiere
+    exigirlos siempre, se cambia en `requiredDocs`.
 - **El semáforo** de cada registro: 🔴 si algo está rechazado, 🟢 si todo lo
   exigido está aprobado, 🟡 en cualquier otro caso.
 - **Cómo cambiarlo:** 🟢 la función `requiredDocs` de `src/lib/docStatus.ts`

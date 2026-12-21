@@ -215,7 +215,7 @@ detalle técnico en [`PRODUCT_SPEC.md`](./PRODUCT_SPEC.md).
 | 2b | CSV: dorsal opcional | ✅ Columna `dorsal` (§7.16-ter) |
 | 3 | Menú admin alineado a la izquierda | ✅ El menú ya lo está. ⏳ Falta que el club concrete si se refiere a otros títulos. |
 | 4 | Chats que no envían/reciben | ✅ Arreglado el fallo de suscripción en tiempo real (§7.12). ⏳ Falta confirmarlo con la base de datos real. |
-| 5 | Identificador «Nombre.A-00» | ⏳ **Decisión del club**: cambiarlo recalcula los códigos de todas las familias y, si afecta a los usuarios, cambia el usuario con el que entran las cuentas creadas por el club. |
+| 5 | Identificador «Nombre.A-00» | ✅ El club decidió que sale del **primer hijo inscrito** (formato `Nombre.Inicial-AA`; §8.11). No afecta al usuario con el que se entra. **Requiere aplicar la migración `20261221130000`.** |
 | 6 | Registro con nombre y apellidos, datos precargados | ✅ |
 | 7a | «Escoge tu avatar para entrar» | ✅ |
 | 7b | PIN con foco automático y oculto | ✅ |
@@ -229,3 +229,17 @@ detalle técnico en [`PRODUCT_SPEC.md`](./PRODUCT_SPEC.md).
 | 8b | «Importe pendiente» / «Importe total» | ✅ |
 | 8c | Justificantes que no se pueden modificar | ✅ Historial `payment_receipts` (§7.3). **Requiere aplicar la migración `20261221120000`.** |
 | 8d | Tabla de cuotas (Fecha límite / Tres pagos / Pago único) | ✅ |
+
+### 6.1 Proceso de registro y creación de la cuenta (club, 2026-12-21)
+
+Rama `claude/sharp-allen-cjp888`. Surge de una prueba en la que un usuario subió el
+DNI de su hijo en el hueco del padre y no encontraba dónde corregirlo.
+
+| Punto | Estado |
+|---|---|
+| Alta con usuario propio o con los datos del club (cambio de contraseña obligatorio) | ✅ Ya existía (§5.4, §5.5) |
+| Paso 1: datos del adulto, su documentación (DNI ×2), autorizaciones y «Continuar» | ✅ (§7.1). Se mantienen la foto (opcional) y la firma, que la base de datos exige. |
+| Paso 2: datos del hijo, sus documentos opcionales (foto y DNI ×2), otro hijo y «Volver» | ✅ (§7.1). **Requiere aplicar la migración `20261221130000`** para que se guarden los documentos de los hijos. |
+| Espacio familiar con el identificador del primer hijo y los avatares de todos (también el del adulto, con su nombre) | ✅ (§7.10, §8.11) |
+| Crear el PIN en el avatar propio antes de seguir | ✅ (§5.3) |
+| Menú «Documentación» con los documentos de toda la familia, modificables hasta que el club los valide | ✅ (§7.22) |

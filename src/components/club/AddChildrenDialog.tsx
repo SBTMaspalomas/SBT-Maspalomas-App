@@ -130,7 +130,7 @@ export function AddChildrenDialog() {
           <DialogTitle>Añadir hijo/a</DialogTitle>
           <DialogDescription>
             Tus datos, tu documentación y tu firma ya están registrados. Solo necesitamos los datos
-            del menor.
+            del menor; su foto y su documento podrás subirlos después desde «Documentación».
           </DialogDescription>
         </DialogHeader>
 

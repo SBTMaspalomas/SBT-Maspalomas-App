@@ -1097,6 +1097,10 @@ export type Database = {
         Args: { _season: string; _due_dates: string[]; _player_ids?: string[] | null };
         Returns: number;
       };
+      has_adult_pin: {
+        Args: Record<PropertyKey, never>;
+        Returns: boolean;
+      };
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"];

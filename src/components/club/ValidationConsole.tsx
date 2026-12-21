@@ -4,6 +4,7 @@ import { useSignedPlayerDocs } from "@/lib/storage";
 import type { TablesUpdate } from "@/integrations/supabase/types";
 import {
   computeOverallStatus,
+  docFieldsFor,
   requiredDocs,
   DOC_LABELS,
   DOC_URL_FIELD,
@@ -81,16 +82,6 @@ const defaultStatus = {
   icon: Clock,
 };
 
-// Todos los documentos que se pueden revisar en un registro (los exigibles
-// dependen del tipo: ver requiredDocs en lib/docStatus).
-const DOC_FIELDS: DocField[] = [
-  "photo_status",
-  "dni_front_status",
-  "dni_back_status",
-  "signature_status",
-  "federativa_status",
-];
-
 export function ValidationConsole() {
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [loading, setLoading] = useState(true);
@@ -102,7 +93,11 @@ export function ValidationConsole() {
   const selected = registrations.find((r) => r.id === openId);
   // Bucket privado: firma los documentos del registro abierto para previsualizar/descargar.
   const signedDocs = useSignedPlayerDocs(
-    selected ? DOC_FIELDS.map((f) => selected[DOC_URL_FIELD[f]] as string | null) : [],
+    // Documentos revisables según el tipo de registro (los que cuentan para el
+    // semáforo: requiredDocs en lib/docStatus).
+    selected
+      ? docFieldsFor(selected.type).map((f) => selected[DOC_URL_FIELD[f]] as string | null)
+      : [],
   );
 
   const load = useCallback(async () => {
@@ -352,10 +347,7 @@ export function ValidationConsole() {
               <div className="space-y-3">
                 <h3 className="font-medium text-sm">Documentos (aprobación individual)</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {(selected.type === "minor"
-                    ? (["federativa_status"] as DocField[])
-                    : DOC_FIELDS
-                  ).map((field) => {
+                  {docFieldsFor(selected.type).map((field) => {
                     const url = selected[DOC_URL_FIELD[field]] as string | null;
                     const signedUrl = url ? signedDocs.get(url) : undefined;
                     const status = (selected[field] || "pending") as DocStatus;
