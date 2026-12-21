@@ -143,7 +143,7 @@ export function PlayerDocuments() {
         .from("player-docs")
         .upload(path, file, { upsert: true });
       if (upErr) throw upErr;
-      const url = supabase.storage.from("player-docs").getPublicUrl(up.path).data.publicUrl;
+      const url = up.path;
 
       const patch =
         kind === "federativa"

@@ -35,9 +35,27 @@ export interface FeeSchedule {
 export const FEE_TYPE_ORDER: FeeType[] = ["senior", "federado", "escuela"];
 
 export const DEFAULT_FEE_SCHEDULES: Record<FeeType, FeeSchedule> = {
-  senior: { type: "senior", label: "senior", single: 170, installments: [100, 50, 50], deadlines: ["15 Sep", "15 Nov", "15 Feb"] },
-  federado: { type: "federado", label: "federado", single: 390, installments: [175, 125, 125], deadlines: ["15 Sep", "15 Nov", "15 Feb"] },
-  escuela: { type: "escuela", label: "escuela", single: 245, installments: [100, 90, 90], deadlines: ["15 Sep", "15 Nov", "15 Feb"] },
+  senior: {
+    type: "senior",
+    label: "senior",
+    single: 170,
+    installments: [100, 50, 50],
+    deadlines: ["15 Sep", "15 Nov", "15 Feb"],
+  },
+  federado: {
+    type: "federado",
+    label: "federado",
+    single: 390,
+    installments: [175, 125, 125],
+    deadlines: ["15 Sep", "15 Nov", "15 Feb"],
+  },
+  escuela: {
+    type: "escuela",
+    label: "escuela",
+    single: 245,
+    installments: [100, 90, 90],
+    deadlines: ["15 Sep", "15 Nov", "15 Feb"],
+  },
 };
 
 /**
@@ -87,11 +105,10 @@ export function useFeeSchedules() {
 
   const reload = useCallback(async () => {
     setLoading(true);
-    // La tabla puede no estar en los tipos generados; se accede con cast (patrón del repo).
-    const { data, error } = await supabase.from("fee_schedules" as never).select("*");
+    const { data, error } = await supabase.from("fee_schedules").select("*");
     if (!error && Array.isArray(data)) {
       const merged: Record<FeeType, FeeSchedule> = { ...DEFAULT_FEE_SCHEDULES };
-      for (const row of data as unknown as FeeRow[]) {
+      for (const row of data as FeeRow[]) {
         const t = row.fee_type as FeeType;
         if (t in merged) merged[t] = rowToSchedule(row);
       }
@@ -100,7 +117,9 @@ export function useFeeSchedules() {
     setLoading(false);
   }, []);
 
-  useEffect(() => { reload(); }, [reload]);
+  useEffect(() => {
+    reload();
+  }, [reload]);
 
   return { schedules, loading, reload };
 }
@@ -233,7 +252,12 @@ export function FeeSchedulesEditor() {
     // Validar importes.
     for (const t of FEE_TYPE_ORDER) {
       const f = forms[t];
-      const amounts = [num(f.single), num(f.installments[0]), num(f.installments[1]), num(f.installments[2])];
+      const amounts = [
+        num(f.single),
+        num(f.installments[0]),
+        num(f.installments[1]),
+        num(f.installments[2]),
+      ];
       if (amounts.some((n) => Number.isNaN(n))) {
         toast.error(`Importes inválidos en la cuota "${f.label || t}"`);
         return;
@@ -257,8 +281,8 @@ export function FeeSchedulesEditor() {
     });
 
     const { error } = await supabase
-      .from("fee_schedules" as never)
-      .upsert(payload as never, { onConflict: "fee_type" });
+      .from("fee_schedules")
+      .upsert(payload, { onConflict: "fee_type" });
 
     setSaving(false);
     if (error) {
@@ -291,7 +315,9 @@ export function FeeSchedulesEditor() {
               return (
                 <div key={t} className="rounded-lg border border-border p-3">
                   <div className="mb-3 flex items-center gap-2">
-                    <span className="rounded bg-primary/10 px-2 py-0.5 text-xs font-semibold uppercase text-primary">{t}</span>
+                    <span className="rounded bg-primary/10 px-2 py-0.5 text-xs font-semibold uppercase text-primary">
+                      {t}
+                    </span>
                     <Input
                       className="h-7 max-w-[180px] text-xs"
                       value={f.label}
@@ -351,7 +377,9 @@ export function FeeSchedulesEditor() {
                   <div className="mt-2 text-left text-xs text-muted-foreground">
                     Importe total en tres plazos:{" "}
                     <span className="font-semibold text-foreground tabular-nums">
-                      {(num(f.installments[0]) + num(f.installments[1]) + num(f.installments[2])) || 0}€
+                      {num(f.installments[0]) + num(f.installments[1]) + num(f.installments[2]) ||
+                        0}
+                      €
                     </span>
                   </div>
                 </div>

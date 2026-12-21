@@ -1,0 +1,30 @@
+# Comprobación automática en cada push y pull request: si algo falla, GitHub lo
+# marca en rojo antes de que llegue a producción.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Instalar dependencias
+        run: bun install --frozen-lockfile
+      - name: Tipos (TypeScript)
+        run: bun run typecheck
+      - name: Estilo (ESLint)
+        run: bun run lint
+      - name: Pruebas
+        run: bun run test
+      - name: Build de producción
+        run: bun run build

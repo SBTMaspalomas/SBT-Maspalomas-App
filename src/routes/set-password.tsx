@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast, Toaster } from "sonner";
+import { authMessage } from "@/lib/errors";
 
 export const Route = createFileRoute("/set-password")({
   head: () => ({ meta: [{ title: "Crea tu contraseña · SBT Maspalomas" }] }),
@@ -46,7 +47,7 @@ function SetPasswordPage() {
     });
     if (error) {
       setLoading(false);
-      return toast.error(error.message);
+      return toast.error(authMessage(error, "No se pudo cambiar la contraseña"));
     }
     // Invalidar la contraseña temporal guardada (best-effort: no bloquea el flujo).
     await supabase.rpc("clear_my_provisioned_password");
@@ -58,22 +59,42 @@ function SetPasswordPage() {
   return (
     <div className="min-h-screen bg-background text-foreground flex items-center justify-center p-4">
       <Toaster theme="dark" position="top-center" />
-      <form onSubmit={onSubmit} className="w-full max-w-sm space-y-4 rounded-2xl border border-border bg-surface p-5">
+      <form
+        onSubmit={onSubmit}
+        className="w-full max-w-sm space-y-4 rounded-2xl border border-border bg-surface p-5"
+      >
         <div className="space-y-1">
           <h1 className="text-xl font-black">Crea tu contraseña</h1>
           <p className="text-sm text-muted-foreground">
-            Es tu primer acceso. Elige una contraseña propia para reemplazar la temporal que te dio el club.
+            Es tu primer acceso. Elige una contraseña propia para reemplazar la temporal que te dio
+            el club.
           </p>
         </div>
         <div className="space-y-2">
           <Label htmlFor="np">Nueva contraseña</Label>
-          <Input id="np" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Input
+            id="np"
+            type="password"
+            required
+            minLength={8}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
         </div>
         <div className="space-y-2">
           <Label htmlFor="cp">Repite la contraseña</Label>
-          <Input id="cp" type="password" required minLength={8} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+          <Input
+            id="cp"
+            type="password"
+            required
+            minLength={8}
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+          />
         </div>
-        <Button type="submit" className="w-full" disabled={loading}>Guardar y continuar</Button>
+        <Button type="submit" className="w-full" disabled={loading}>
+          Guardar y continuar
+        </Button>
       </form>
     </div>
   );

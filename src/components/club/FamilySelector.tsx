@@ -1,5 +1,5 @@
-import { useState, useMemo, useEffect, useRef } from "react";
-import { useAuth, ADULT_PIN, type FamilyChild } from "@/lib/auth-context";
+import { useState, useMemo, useEffect } from "react";
+import { useAuth, type FamilyChild } from "@/lib/auth-context";
 import { useMatches } from "@/hooks/use-matches";
 import { type MatchRow } from "@/lib/matches";
 import { Button } from "@/components/ui/button";
@@ -8,14 +8,23 @@ import { UserCog, Baby, ShieldCheck, CalendarDays, ArrowLeft, LogOut, Trophy } f
 import { supabase } from "@/integrations/supabase/client";
 import { useSignedPlayerDoc } from "@/lib/storage";
 import { AvatarUpload } from "./AvatarUpload";
+import { PinPad } from "./PinPad";
+import { todayLocalISO } from "@/lib/dates";
 
 function initials(name: string) {
-  return name.split(" ").map((p) => p[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
+  return name
+    .split(" ")
+    .map((p) => p[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
 }
 
 function ageFrom(birth: string | null) {
   if (!birth) return null;
-  const b = new Date(birth); const now = new Date();
+  const b = new Date(birth);
+  const now = new Date();
   let a = now.getFullYear() - b.getFullYear();
   const m = now.getMonth() - b.getMonth();
   if (m < 0 || (m === 0 && now.getDate() < b.getDate())) a--;
@@ -24,54 +33,77 @@ function ageFrom(birth: string | null) {
 
 export function FamilySelector() {
   const auth = useAuth();
-  const [mode, setMode] = useState<"pick" | "pin">("pick");
-  const [pinDigits, setPinDigits] = useState(["", "", "", ""]);
-  const pinRefs = [useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null)];
+  // pick: elegir perfil · pin: introducir PIN · create: crear PIN (primera vez)
+  const [mode, setMode] = useState<"pick" | "pin" | "create">("pick");
+  const [resetKey, setResetKey] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [firstPin, setFirstPin] = useState<string | null>(null);
 
   const family = auth.family;
   const children = family?.children ?? [];
 
-  const handleSubmitPin = (value: string) => {
-    if (auth.selectAdult(value)) {
+  const back = () => {
+    setMode("pick");
+    setFirstPin(null);
+    setResetKey((k) => k + 1);
+  };
+
+  const handleSubmitPin = async (value: string) => {
+    setBusy(true);
+    const result = await auth.selectAdult(value);
+    setBusy(false);
+    if (result === "ok") {
       toast.success("Bienvenido, adulto responsable");
+      return;
+    }
+    setResetKey((k) => k + 1);
+    if (result === "not_set") {
+      toast.info("Todavía no tienes PIN. Créalo ahora.");
+      setMode("create");
+    } else if (result === "locked") {
+      toast.error("Demasiados intentos fallidos. Espera 5 minutos y vuelve a probar.");
     } else {
-      setPinDigits(["", "", "", ""]);
-      pinRefs[0].current?.focus();
       toast.error("PIN incorrecto");
     }
   };
 
-  const handlePinDigitChange = (index: number, raw: string) => {
-    const digit = raw.replace(/\D/g, "").slice(-1);
-    const next = [...pinDigits];
-    next[index] = digit;
-    setPinDigits(next);
-    if (digit && index < 3) {
-      pinRefs[index + 1].current?.focus();
+  // Crear PIN: se pide dos veces para evitar errores de tecleo.
+  const handleCreatePin = async (value: string) => {
+    if (!firstPin) {
+      setFirstPin(value);
+      setResetKey((k) => k + 1);
+      return;
     }
-    if (next.every((d) => d !== "")) {
-      handleSubmitPin(next.join(""));
+    if (value !== firstPin) {
+      toast.error("Los dos PIN no coinciden. Empieza de nuevo.");
+      setFirstPin(null);
+      setResetKey((k) => k + 1);
+      return;
+    }
+    setBusy(true);
+    try {
+      await auth.setAdultPin(value);
+      const result = await auth.selectAdult(value);
+      if (result === "ok") toast.success("PIN creado. Recuérdalo: lo necesitarás para entrar.");
+    } catch (err) {
+      console.error(err);
+      toast.error("No se pudo guardar el PIN. Inténtalo de nuevo.");
+      setFirstPin(null);
+      setResetKey((k) => k + 1);
+    } finally {
+      setBusy(false);
     }
   };
 
-  const handlePinKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Backspace" && !pinDigits[index] && index > 0) {
-      pinRefs[index - 1].current?.focus();
-    }
-  };
-
-  useEffect(() => {
-    if (mode === "pin") {
-      pinRefs[0].current?.focus();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode]);
-
-  if (mode === "pin") {
+  if (mode === "pin" || mode === "create") {
+    const creating = mode === "create";
     return (
       <div className="min-h-[calc(100vh-4rem)] bg-gradient-to-b from-background to-surface p-6">
         <div className="mx-auto max-w-sm space-y-6 text-center">
-          <button onClick={() => { setMode("pick"); setPinDigits(["", "", "", ""]); }} className="mx-auto flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+          <button
+            onClick={back}
+            className="mx-auto flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+          >
             <ArrowLeft className="h-3 w-3" /> volver a perfiles
           </button>
           <div className="mx-auto grid h-24 w-24 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg">
@@ -79,25 +111,22 @@ export function FamilySelector() {
           </div>
           <div>
             <h2 className="text-2xl font-black">Adultos Responsables</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Introduce el PIN de 4 dígitos para acceder.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {!creating && "Introduce el PIN de 4 dígitos para acceder."}
+              {creating && !firstPin && "Elige un PIN de 4 dígitos para proteger este perfil."}
+              {creating && firstPin && "Repite el PIN para confirmarlo."}
+            </p>
           </div>
-          <div className="flex justify-center gap-3">
-            {[0, 1, 2, 3].map((i) => (
-              <input
-                key={i}
-                ref={pinRefs[i]}
-                type="password"
-                inputMode="numeric"
-                autoComplete="off"
-                maxLength={1}
-                value={pinDigits[i]}
-                onChange={(e) => handlePinDigitChange(i, e.target.value)}
-                onKeyDown={(e) => handlePinKeyDown(i, e)}
-                className="h-14 w-14 rounded-lg border border-input bg-background text-center text-xl focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            ))}
-          </div>
-          <p className="text-[11px] text-muted-foreground">Introduce tu PIN personal de 4 dígitos.</p>
+          <PinPad
+            resetKey={resetKey}
+            disabled={busy}
+            label={creating ? "Nuevo PIN" : "PIN"}
+            onComplete={creating ? handleCreatePin : handleSubmitPin}
+          />
+          <p className="text-[11px] text-muted-foreground">
+            El PIN evita que los menores entren en el perfil de los adultos. Si lo olvidas, pide al
+            club que lo restablezca.
+          </p>
         </div>
       </div>
     );
@@ -110,7 +139,9 @@ export function FamilySelector() {
           <div className="text-xs uppercase tracking-widest text-primary">SBT Maspalomas</div>
           {family?.reference_code ? (
             <>
-              <h1 className="mt-1 text-3xl font-black sm:text-4xl">Cuenta {family.reference_code}</h1>
+              <h1 className="mt-1 text-3xl font-black sm:text-4xl">
+                Cuenta {family.reference_code}
+              </h1>
               <p className="mt-2 text-sm text-muted-foreground">Selecciona un perfil</p>
             </>
           ) : (
@@ -134,7 +165,8 @@ export function FamilySelector() {
           ))}
           {children.length === 0 && (
             <div className="col-span-1 rounded-2xl border border-dashed border-border bg-surface p-4 text-center text-xs text-muted-foreground sm:col-span-3">
-              Aún no hay hijos vinculados a esta cuenta. Completa el registro de usuario para inscribir a tus hijos.
+              Aún no hay hijos vinculados a esta cuenta. Completa el registro de usuario para
+              inscribir a tus hijos.
             </div>
           )}
         </div>
@@ -155,21 +187,37 @@ export function FamilySelector() {
 }
 
 function ProfileTile({
-  label, sub, icon, tone, onClick,
-}: { label: string; sub?: string; icon: React.ReactNode; tone?: "primary" | "child"; onClick: () => void }) {
+  label,
+  sub,
+  icon,
+  tone,
+  onClick,
+}: {
+  label: string;
+  sub?: string;
+  icon: React.ReactNode;
+  tone?: "primary" | "child";
+  onClick: () => void;
+}) {
   return (
     <button
       onClick={onClick}
       className="group flex flex-col items-center gap-2 rounded-2xl p-3 transition-transform hover:-translate-y-1"
     >
-      <div className={`grid h-24 w-24 place-items-center rounded-2xl shadow-lg ring-2 ring-transparent transition-all group-hover:ring-primary sm:h-28 sm:w-28 ${
-        tone === "primary" ? "bg-gradient-to-br from-primary to-primary/60 text-primary-foreground" : "bg-gradient-to-br from-surface-elevated to-surface text-foreground"
-      }`}>
+      <div
+        className={`grid h-24 w-24 place-items-center rounded-2xl shadow-lg ring-2 ring-transparent transition-all group-hover:ring-primary sm:h-28 sm:w-28 ${
+          tone === "primary"
+            ? "bg-gradient-to-br from-primary to-primary/60 text-primary-foreground"
+            : "bg-gradient-to-br from-surface-elevated to-surface text-foreground"
+        }`}
+      >
         {icon}
       </div>
       <div className="text-center">
         <div className="text-sm font-bold">{label}</div>
-        {sub && <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{sub}</div>}
+        {sub && (
+          <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{sub}</div>
+        )}
       </div>
     </button>
   );
@@ -183,15 +231,21 @@ function ChildTile({ child, onClick }: { child: FamilyChild; onClick: () => void
 
   useEffect(() => {
     if (!child.team_id) return;
-    supabase.from("teams").select("id, name, category")
+    supabase
+      .from("teams")
+      .select("id, name, category")
       .then(({ data }) => {
-        const t = (data ?? []).find((x) => x.id === child.team_id || x.name === child.team_id);
+        const t = (data ?? []).find((x) => x.id === child.team_id);
         if (t) setTeamName(`${t.name} (${t.category})`);
       });
   }, [child.team_id]);
 
   useEffect(() => {
-    supabase.from("players").select("avatar_url").eq("id", child.id).maybeSingle()
+    supabase
+      .from("players")
+      .select("avatar_url")
+      .eq("id", child.id)
+      .maybeSingle()
       .then(({ data }) => {
         if (data && data.avatar_url) setAvatarUrl(data.avatar_url);
       });
@@ -200,7 +254,10 @@ function ChildTile({ child, onClick }: { child: FamilyChild; onClick: () => void
   return (
     <div className="group flex flex-col items-center gap-2 rounded-2xl p-3 transition-transform hover:-translate-y-1">
       <div className="relative">
-        <button onClick={onClick} className="grid h-24 w-24 place-items-center rounded-2xl bg-gradient-to-br from-success/70 to-primary/60 text-primary-foreground shadow-lg ring-2 ring-transparent transition-all group-hover:ring-primary sm:h-28 sm:w-28 overflow-hidden">
+        <button
+          onClick={onClick}
+          className="grid h-24 w-24 place-items-center rounded-2xl bg-gradient-to-br from-success/70 to-primary/60 text-primary-foreground shadow-lg ring-2 ring-transparent transition-all group-hover:ring-primary sm:h-28 sm:w-28 overflow-hidden"
+        >
           {signedAvatar ? (
             <img src={signedAvatar} alt={child.full_name} className="h-full w-full object-cover" />
           ) : (
@@ -226,13 +283,17 @@ function ChildTile({ child, onClick }: { child: FamilyChild; onClick: () => void
 }
 
 function FamilyTeams({ children }: { children: FamilyChild[] }) {
-  const [teams, setTeams] = useState<Array<{id: string; name: string; category: string}>>([]);
+  const [teams, setTeams] = useState<Array<{ id: string; name: string; category: string }>>([]);
 
   useEffect(() => {
-    const teamKeys = children.map(c => c.team_id).filter(Boolean) as string[];
+    const teamKeys = children.map((c) => c.team_id).filter(Boolean) as string[];
     if (teamKeys.length > 0) {
-      supabase.from("teams").select("id, name, category")
-        .then(({ data }) => { if (data) setTeams(data); });
+      supabase
+        .from("teams")
+        .select("id, name, category")
+        .then(({ data }) => {
+          if (data) setTeams(data);
+        });
     }
   }, [children]);
 
@@ -248,16 +309,21 @@ function FamilyTeams({ children }: { children: FamilyChild[] }) {
           </div>
           <div className="space-y-2">
             {children.map((child) => {
-              const team = teams.find(t => t.id === child.team_id || t.name === child.team_id);
+              const team = teams.find((t) => t.id === child.team_id);
               if (!team) return null;
               return (
-                <div key={child.id} className="flex items-center gap-3 rounded-lg border border-border bg-background p-3">
+                <div
+                  key={child.id}
+                  className="flex items-center gap-3 rounded-lg border border-border bg-background p-3"
+                >
                   <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/15 text-primary">
                     <Baby className="h-4 w-4" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-semibold">{child.full_name}</div>
-                    <div className="text-xs text-muted-foreground">{team.name} · {team.category}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {team.name} · {team.category}
+                    </div>
                   </div>
                 </div>
               );
@@ -276,21 +342,29 @@ function FamilyAgenda({ children }: { children: FamilyChild[] }) {
   useEffect(() => {
     const keys = children.map((c) => c.team_id).filter(Boolean);
     if (keys.length === 0) return;
-    supabase.from("teams").select("id, name").then(({ data }) => { if (data) setTeams(data); });
+    supabase
+      .from("teams")
+      .select("id, name")
+      .then(({ data }) => {
+        if (data) setTeams(data);
+      });
   }, [children]);
 
   const items = useMemo(() => {
     if (children.length === 0) return [];
+    const today = todayLocalISO();
     const childTeamUuid = new Map<string, string | null>();
     children.forEach((c) => {
-      const t = teams.find((x) => x.id === c.team_id || x.name === c.team_id);
+      const t = teams.find((x) => x.id === c.team_id);
       childTeamUuid.set(c.id, t?.id ?? null);
     });
     const rows: { match: MatchRow; child: FamilyChild }[] = [];
     children.forEach((c) => {
       const uuid = childTeamUuid.get(c.id);
       if (!uuid) return;
-      matches.filter((m) => m.team_id === uuid).forEach((m) => rows.push({ match: m, child: c }));
+      matches
+        .filter((m) => m.team_id === uuid && m.status === "scheduled" && m.match_date >= today)
+        .forEach((m) => rows.push({ match: m, child: c }));
     });
     return rows
       .sort((a, b) =>
@@ -308,21 +382,31 @@ function FamilyAgenda({ children }: { children: FamilyChild[] }) {
       <div className="mb-3 flex items-center gap-2">
         <CalendarDays className="h-4 w-4 text-primary" />
         <h3 className="text-sm font-black uppercase tracking-wide">PLAN SEMANAL</h3>
-        <span className="ml-auto rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold uppercase text-primary">Semana en curso</span>
+        <span className="ml-auto rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold uppercase text-primary">
+          Semana en curso
+        </span>
       </div>
       {items.length === 0 ? (
         <p className="text-sm text-muted-foreground">Sin partidos programados esta semana.</p>
       ) : (
         <ul className="space-y-2">
           {items.map(({ match, child }) => (
-            <li key={match.id + child.id} className="flex items-start gap-3 rounded-lg border border-border bg-background p-3">
+            <li
+              key={match.id + child.id}
+              className="flex items-start gap-3 rounded-lg border border-border bg-background p-3"
+            >
               <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/15 text-primary">
                 <Baby className="h-4 w-4" />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="text-sm">
                   <span className="font-semibold">
-                    {new Date(match.match_date).toLocaleDateString("es-ES", { weekday: "long", day: "2-digit", month: "short" })}{match.match_time ? ` · ${match.match_time}` : ""}
+                    {new Date(match.match_date).toLocaleDateString("es-ES", {
+                      weekday: "long",
+                      day: "2-digit",
+                      month: "short",
+                    })}
+                    {match.match_time ? ` · ${match.match_time}` : ""}
                   </span>
                   <span className="text-muted-foreground"> — juega </span>
                   <span className="font-bold">{child.full_name.split(" ")[0]}</span>

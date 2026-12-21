@@ -7,9 +7,7 @@ import { sortMatches, type MatchRow } from "@/lib/matches";
  * fecha/hora. Si se pasa `teamIds` (UUID de equipo), filtra en cliente por esos
  * equipos; si es `undefined` devuelve todos (uso de admin/coach y vistas de club).
  *
- * Sigue el patrón del resto de la app: estado local + re-fetch manual, sin
- * react-query. La hidratación en vivo llega vía el canal Realtime global de
- * `useClubData`, pero se expone `reload` para refrescar tras una mutación local.
+ * Expone `reload` para refrescar tras una mutación local.
  */
 export function useMatches(teamIds?: string[]): {
   matches: MatchRow[];

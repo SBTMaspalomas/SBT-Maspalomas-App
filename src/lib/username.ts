@@ -16,7 +16,5 @@ export const isEmailInput = (v: string): boolean => v.includes("@");
 /** Convierte lo tecleado en el email con el que autenticar contra Supabase. */
 export const toLoginEmail = (v: string): string => {
   const value = v.trim();
-  return isEmailInput(value)
-    ? value
-    : `${value.toLowerCase()}@${SYNTHETIC_EMAIL_DOMAIN}`;
+  return isEmailInput(value) ? value : `${value.toLowerCase()}@${SYNTHETIC_EMAIL_DOMAIN}`;
 };

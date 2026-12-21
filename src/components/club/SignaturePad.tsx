@@ -27,7 +27,10 @@ export function SignaturePad({ value, onChange }: Props) {
   const pos = (e: React.PointerEvent) => {
     const c = canvasRef.current!;
     const r = c.getBoundingClientRect();
-    return { x: ((e.clientX - r.left) / r.width) * c.width, y: ((e.clientY - r.top) / r.height) * c.height };
+    return {
+      x: ((e.clientX - r.left) / r.width) * c.width,
+      y: ((e.clientY - r.top) / r.height) * c.height,
+    };
   };
 
   return (
@@ -60,7 +63,9 @@ export function SignaturePad({ value, onChange }: Props) {
             drawingRef.current = false;
             onChange(canvasRef.current!.toDataURL("image/png"));
           }}
-          onPointerLeave={() => { drawingRef.current = false; }}
+          onPointerLeave={() => {
+            drawingRef.current = false;
+          }}
         />
       </div>
       <div className="flex gap-2">
