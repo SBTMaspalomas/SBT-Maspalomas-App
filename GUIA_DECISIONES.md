@@ -235,8 +235,10 @@ Cada ficha sigue el mismo formato:
 
 ### P9 · Importar partidos desde el Excel de la federación
 
-- **Qué hace ahora:** **no está hecho.** Los partidos se crean a mano en
-  «Partidos».
+- **Qué hace ahora:** los partidos se crean a mano o se **importan desde un
+  CSV** en «Partidos» (desde el 2026-12-21). Si se reimporta un partido con el
+  mismo nº de acta, se actualiza. El Excel de la federación aún no se lee
+  directamente: hay que guardarlo como CSV.
 - **Por qué:** hace falta un fichero real de ejemplo para saber qué columnas
   trae. Programarlo «a ciegas» daría errores.
 - **Siguiente paso:** enviar un Excel de ejemplo. 🟡

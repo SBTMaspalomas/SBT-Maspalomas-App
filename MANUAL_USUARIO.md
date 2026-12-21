@@ -355,7 +355,13 @@ Menú **→ Partidos**.
 
 El partido aparece en la lista, ordenado por fecha, mostrando el enfrentamiento en orden **Local – Visitante**, una etiqueta **CASA** o **FUERA**, y, si pusiste dirección, el **pabellón como enlace a Google Maps** (se toca y abre el mapa). Los jugadores y familias verán estos partidos en su "Jornada" y "Calendario".
 
-> La **importación desde un Excel semanal** aparece como botón, pero de momento está **desactivada** ("Próximamente"). Por ahora los partidos se añaden a mano.
+**Para importar muchos partidos de golpe (archivo CSV):**
+1. Pulsa **Importar CSV**. Verás qué columnas debe tener el archivo, los nombres de equipo que puedes usar y un botón **Descargar plantilla CSV**.
+2. Rellena la plantilla (con Excel se puede guardar como «CSV»). Obligatorias: **equipo**, **rival**, **condicion** (CASA o FUERA) y **fecha**. Opcionales: hora, pabellón, dirección, fase, **numero_acta** (el «Cod. Partido» de la federación) y notas.
+3. Pulsa **Seleccionar CSV**. Antes de guardar nada verás cada fila marcada como **Nuevo**, **Actualizar**, **Sin cambios**, **duplicado** (se omite) o con su **error**.
+4. Pulsa **Importar** para guardar los nuevos y los cambios.
+
+> Si la federación cambia un horario, corrige el archivo y vuelve a importarlo: los partidos con el mismo **numero_acta** se **actualizan**, no se duplican. Si una columna opcional no está en el archivo, ese dato no se toca. Los entrenadores solo pueden importar partidos de sus equipos. El Excel de la federación todavía no se lee directamente: hay que pasarlo a CSV.
 
 ### 4.12 Hacer convocatorias
 

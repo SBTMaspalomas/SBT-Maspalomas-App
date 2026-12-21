@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { useMatches } from "@/hooks/use-matches";
 import { localVisitante, mapsUrl } from "@/lib/matches";
+import { MatchesCsvImport } from "@/components/club/MatchesCsvImport";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -45,6 +46,7 @@ export function MatchesManager() {
   const [teams, setTeams] = useState<TeamRow[]>([]);
   const [manageTeamIds, setManageTeamIds] = useState<string[] | undefined>(undefined);
   const [openDialog, setOpenDialog] = useState(false);
+  const [openImport, setOpenImport] = useState(false);
   const [formData, setFormData] = useState(emptyForm);
 
   // Los partidos se leen siempre completos (RLS permite lectura a todo
@@ -150,11 +152,30 @@ export function MatchesManager() {
         </div>
         {canManage && (
           <div className="flex items-center gap-2">
-            {/* Importación de Excel: reservada para una fase posterior. */}
-            <Button variant="outline" disabled title="Importación de Excel — próximamente">
-              <Upload className="mr-2 h-4 w-4" />
-              Importar Excel
-            </Button>
+            {user && (
+              <Dialog open={openImport} onOpenChange={setOpenImport}>
+                <DialogTrigger asChild>
+                  <Button variant="outline">
+                    <Upload className="mr-2 h-4 w-4" />
+                    Importar CSV
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+                  <DialogHeader>
+                    <DialogTitle>Importar partidos desde CSV</DialogTitle>
+                  </DialogHeader>
+                  <MatchesCsvImport
+                    teams={teams}
+                    existing={matches}
+                    userId={user.id}
+                    onDone={() => {
+                      setOpenImport(false);
+                      reload();
+                    }}
+                  />
+                </DialogContent>
+              </Dialog>
+            )}
             <Dialog open={openDialog} onOpenChange={setOpenDialog}>
               <DialogTrigger asChild>
                 <Button>

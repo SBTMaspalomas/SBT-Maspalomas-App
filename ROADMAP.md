@@ -21,7 +21,8 @@ De los **10 bloques** descritos en el plan de inicio, **8 están implementados y
 funcionales** contra Supabase (incluidos, tras las Fases 2-5, la Ficha Federativa
 PDF, la asistencia persistida y las convocatorias completas), **2 lo están
 parcialmente** (el Módulo 6 —calendario/GesDeportiva— ya tiene tabla `matches`,
-creación manual y visualización real, y solo le falta el importador de Excel; y el
+creación manual, importación CSV y visualización real, y solo le falta leer el Excel
+de GesDeportiva directamente; y el
 Módulo 9 tiene dorsales+tallas pero falta la tienda/consola de pedidos).
 Las **2 fases "en reserva"** (Galería y Estadísticas) siguen como *"Próximamente"*.
 
@@ -32,7 +33,7 @@ Las **2 fases "en reserva"** (Galería y Estadísticas) siguen como *"Próximame
 | 3 | Flujo "Netflix" + FamilySelector + PIN + Código de referencia | ✅ Completo | — |
 | 4 | Admisión y Registro Federativo | ✅ Completo | — (Ficha Federativa PDF por jugador subida por el admin; foto, documento de identidad y tipo/número de documento en `players`) |
 | 5 | Asistencia y Retrasos | ✅ Completo | — (persistida en Supabase, tabla `attendance`) |
-| 6 | **Calendario e Importación Exprés (GesDeportiva)** | 🟡 Parcial | Tabla `matches` + RLS ✅, creación manual + Casa/Fuera real + visualización a todos los roles ✅; **falta** la importación de Excel con UPSERT por `match_number` (botón deshabilitado) |
+| 6 | **Calendario e Importación Exprés (GesDeportiva)** | 🟡 Parcial | Tabla `matches` + RLS ✅, creación manual + Casa/Fuera real + visualización a todos los roles ✅; importación **CSV** con UPSERT por `match_number` ✅ (2026-12-21); **falta** leer el Excel de GesDeportiva directamente |
 | 7 | Comunicaciones y Canales | ✅ Completo | — (pulir cartelera/tablón) |
 | 8 | Financiero (3 cuotas) | ✅ Completo | — |
 | 9 | **Equipaciones y Logística de Ropa** | 🟡 Parcial | Dorsales blindados ✅ y packs de viaje/tallas ✅; **falta** tienda + consola de pedidos a fábrica |
@@ -61,7 +62,8 @@ partidos.
 - ✅ **Tabla `matches`** con **`match_number` (nº oficial federativo)** preparado como clave del UPSERT (índice único parcial), `is_home`, fase, fecha/hora, `team_id`, pabellón + dirección.
 - ✅ **Creación manual** de partidos por admin/coach (`MatchesManager`), con el equipo del coach limitado a sus `coach_teams`.
 - ✅ **Visualización "sagrada"**: orden federativo `Local – Visitante`, indicador **CASA** (color corporativo) / **FUERA**, y **pabellón como enlace a Google Maps**.
-- ⏳ **Importación del Excel semanal** del club (UPSERT por `match_number` para actualizar horarios provisionales o insertar nuevas fases): **pendiente**; el botón "Importar Excel" existe pero está **deshabilitado**.
+- ✅ **Importación CSV** de partidos (2026-12-21, `MatchesCsvImport.tsx` + `src/lib/matchesCsv.ts`): previsualización por fila y UPSERT por `match_number`, que actualiza horarios provisionales o inserta nuevas fases sin duplicar.
+- ⏳ **Lectura directa del Excel** de GesDeportiva: pendiente de un fichero de ejemplo (P9); mientras, se exporta a CSV.
 
 ### 👕 Módulo 9 — Equipaciones y Logística de Ropa — *parcial (dorsales + tallas ✅)*
 
@@ -124,10 +126,10 @@ Base sana antes de construir módulos nuevos.
 3. ✅ Convocatorias ya usan `useAuth` (`created_by = user.id`, `player_id` del
    perfil activo); no quedaban placeholders `current_user_id`/`current_player_id`.
 
-### Fase 1 — Calendario e Importación GesDeportiva (Módulo 6) · *alta prioridad* — 🟡 **Parcial** (creación manual ✅; importador pendiente)
+### Fase 1 — Calendario e Importación GesDeportiva (Módulo 6) · *alta prioridad* — 🟡 **Parcial** (creación manual ✅; importación CSV ✅; Excel directo pendiente)
 Es el núcleo deportivo del que dependen Convocatorias, Jornada y Cartelera.
 1. ✅ Tabla `matches` (con `match_number` único parcial preparado para el UPSERT, fase, `is_home`, fecha/hora, `team_id`, pabellón + dirección) + RLS + seed de partidos de ejemplo (migración `20260723100000_matches.sql`).
-2. ⏳ Importador de Excel semanal (arrastrar y soltar) con lógica **UPSERT por `match_number`** — **pendiente**; el botón "Importar Excel" existe en `MatchesManager` pero está **deshabilitado**.
+2. ✅ Importador **CSV** con lógica **UPSERT por `match_number`** (botón «Importar CSV» en `MatchesManager`, 2026-12-21). ⏳ Falta leer el Excel de GesDeportiva sin convertirlo (P9).
 3. ✅ Creación manual de partidos (admin/coach en `MatchesManager`) y visualización real conectada a la tabla: `PlayerView` (Jornada + Calendario), `MatchesManager` y `FamilyAgenda`, con orden federativo Local–Visitante, indicador CASA/FUERA y botón a Google Maps del pabellón (hooks `useMatches` + helpers `lib/matches.ts`).
 4. ✅ Retirado `matches` del *demo store* (`clubStore`): el tipo `Match` y el slice `matches` ya no existen; todo se lee de Supabase.
 
@@ -198,7 +200,7 @@ esté estabilizado.
 | 2.5 Rutas por sección · 2.6 TanStack Query | ⏳ Pospuesto hasta aplicar la base de datos final (reorganización grande; mejor probar todo junto). |
 | Fase 3 — Base de datos (M1–M6) | ✅ Aplicada el 2026-12-21 desde el editor SQL (no consta en el historial de migraciones de Supabase; ver `supabase/pendientes/README.md`). |
 | Fase 4 — Código que depende de la BD (4.1–4.7, 4.9–4.11) | ✅ Hecho (asumiendo M1–M6). |
-| 4.8 Importador Excel de partidos | ⏳ Falta un fichero de ejemplo (decisión P9). |
+| 4.8 Importador Excel de partidos | 🟡 Importación **CSV** hecha (2026-12-21, UPSERT por `match_number`); el Excel directo sigue esperando un fichero de ejemplo (decisión P9). |
 | P6 Descuento por hermanos | ⏳ Falta la regla del club. |
 
 ---
