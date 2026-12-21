@@ -88,7 +88,7 @@ partidos.
 ### 👕 Módulo 9 — Equipaciones y Logística de Ropa — *parcial (dorsales + tallas ✅)*
 
 - ✅ **Dorsales blindados**: `player_teams.dorsal` con **índice único por `team_id`**, fijado por el entrenador en `DorsalManager.tsx` vía RPC `set_player_dorsal`. Las familias no eligen número.
-- ✅ **Packs de viaje automáticos**: `teams.travels` marca el nivel del equipo; `EquipmentSizes.tsx` muestra solo la equipación reversible (liga local) o el pack completo (chándal, polo, sudadera, mochila) para equipos que viajan. Tallas en `equipment_sizes`.
+- ✅ **Packs de viaje automáticos**: `teams.travels` marca el nivel del equipo; `EquipmentSizes.tsx` pide una única talla general y, para equipos que viajan, permite consultar y cambiar aparte la ropa de viaje (chándal, polo, sudadera, mochila). Tallas en `equipment_sizes`.
 - ⏳ **Tienda y pedido a fábrica**: catálogo de reposición/merchandising + **consola de pedidos** del admin con **exportación a Excel** — *pendiente* (fuera del alcance actual).
 
 ### 📝 Módulo 4 — Ficha Federativa PDF — ✅ *implementado*
@@ -240,7 +240,7 @@ detalle técnico en [`PRODUCT_SPEC.md`](./PRODUCT_SPEC.md).
 | 2b | CSV: dorsal opcional | ✅ Columna `dorsal` (§7.16-ter) |
 | 3 | Menú admin alineado a la izquierda | ✅ El menú ya lo está. ⏳ Falta que el club concrete si se refiere a otros títulos. |
 | 4 | Chats que no envían/reciben | ✅ Arreglado el fallo de suscripción en tiempo real (§7.12). ⏳ Falta confirmarlo con la base de datos real. |
-| 5 | Identificador «Nombre.A-00» | ⏳ **Decisión del club**: cambiarlo recalcula los códigos de todas las familias y, si afecta a los usuarios, cambia el usuario con el que entran las cuentas creadas por el club. |
+| 5 | Identificador «Nombre.A-00» | ✅ Código de familia y usuarios nuevos creados por el club con ese formato; se recalculan todos los códigos (§9, §7.20). **Requiere aplicar la migración `20261221150000`.** |
 | 6 | Registro con nombre y apellidos, datos precargados | ✅ |
 | 7a | «Escoge tu avatar para entrar» | ✅ |
 | 7b | PIN con foco automático y oculto | ✅ |
@@ -248,9 +248,9 @@ detalle técnico en [`PRODUCT_SPEC.md`](./PRODUCT_SPEC.md).
 | 7d | Destacados semanales bajo los avatares | ✅ Partidos y entrenamientos de la semana + avisos fijados (§7.10) |
 | 7e | Inicio de adultos sin accesos repetidos; avisos sin revisar | ✅ (§6.3) |
 | 7f / 7h | «Talla equipación» / «Guardar talla» | ✅ |
-| 7g | Una única talla general | ⏳ **Decisión del club**: qué hacer con las tallas de chándal, polo, sudadera y mochila de los equipos que viajan. |
+| 7g | Una única talla general | ✅ Una sola «Talla»; la ropa de viaje de los equipos que viajan se puede consultar y cambiar como opcional (§7.18). |
 | 7i | Icono de camiseta de tirantes | ✅ |
-| 8a | Elegir tipo de cuota, confirmar y bloquear | ⏳ **Decisión del club**: cómo se presentan las cuotas antes de elegir y si la elección se puede cambiar después. |
+| 8a | Elegir tipo de cuota, confirmar y bloquear | ✅ La familia elige, ve el importe provisional y confirma; después solo el admin lo cambia, en cualquier momento (§7.3). **Requiere aplicar la migración `20261221150000`.** |
 | 8b | «Importe pendiente» / «Importe total» | ✅ |
 | 8c | Justificantes que no se pueden modificar | ✅ Historial `payment_receipts` (§7.3). **Requiere aplicar la migración `20261221120000`.** |
 | 8d | Tabla de cuotas (Fecha límite / Tres pagos / Pago único) | ✅ |

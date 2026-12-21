@@ -168,6 +168,64 @@ function ReceiptHistory({ payment, receipts }: { payment: Payment; receipts: Rec
   );
 }
 
+// ==================== TIPO DE CUOTA (payment_plans) ====================
+type PlanKind = "installments" | "single";
+
+interface PaymentPlan {
+  player_id: string;
+  season: string;
+  plan: PlanKind;
+  confirmed_at: string;
+}
+
+const PLAN_LABEL: Record<PlanKind, string> = {
+  installments: "Tres pagos",
+  single: "Pago único",
+};
+
+const planKey = (playerId: string, season: string) => `${playerId}|${season}`;
+
+/** Cuota de temporada (plazos 1-3 o pago único 0), a la que se aplica un tipo de cuota. */
+const isSeasonFee = (p: Payment) => !!p.player_id && !!p.season && p.installment_no != null;
+
+/** Tipo de cuota que reflejan las cuotas emitidas de un jugador y temporada. */
+const planOfRows = (rows: Payment[]): PlanKind =>
+  rows.some((p) => p.installment_no === 0) ? "single" : "installments";
+
+/**
+ * Tipo de cuota confirmado por jugador y temporada (clave `planKey`). Sin
+ * entrada, la familia aún no lo ha confirmado. Cambiar `reloadKey` relee.
+ */
+function usePaymentPlans(playerIds: string[], reloadKey = 0): Map<string, PaymentPlan> {
+  const [map, setMap] = useState<Map<string, PaymentPlan>>(new Map());
+  const key = Array.from(new Set(playerIds)).sort().join(",");
+  useEffect(() => {
+    const ids = key ? key.split(",") : [];
+    if (ids.length === 0) {
+      setMap(new Map());
+      return;
+    }
+    let active = true;
+    supabase
+      .from("payment_plans")
+      .select("player_id, season, plan, confirmed_at")
+      .in("player_id", ids)
+      .then(({ data, error }) => {
+        if (error) console.error("payment_plans", error);
+        if (!active) return;
+        setMap(
+          new Map(
+            ((data ?? []) as PaymentPlan[]).map((pl) => [planKey(pl.player_id, pl.season), pl]),
+          ),
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, [key, reloadKey]);
+  return map;
+}
+
 /** Estado visible de una cuota pendiente: ¿tiene justificante en revisión? */
 function pendingLabel(p: Payment): string {
   if (p.status !== "pending") return statusConfig[p.status].label;
@@ -266,6 +324,12 @@ export function PaymentsAdmin() {
   const [fTeam, setFTeam] = useState("all");
   const [search, setSearch] = useState("");
   const receiptsByPayment = usePaymentReceipts(selected ? [selected.id] : []);
+  const [plansVersion, setPlansVersion] = useState(0);
+  const selectedPlans = usePaymentPlans(
+    selected?.player_id ? [selected.player_id] : [],
+    plansVersion,
+  );
+  const [changingPlan, setChangingPlan] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -296,6 +360,30 @@ export function PaymentsAdmin() {
       .eq("id", paymentId);
     if (error) return toast.error(userMessage(error, "Error al actualizar la cuota"));
     toast.success(`Cuota marcada como «${statusConfig[status].label}»`);
+    setSelected(null);
+    loadData();
+  };
+
+  // El admin puede cambiar el tipo de cuota en cualquier momento (también
+  // después de que la familia lo confirme). Lo ya pagado se respeta.
+  const changePlan = async (payment: Payment, plan: PlanKind) => {
+    if (
+      !window.confirm(
+        `¿Cambiar la cuota de ${payment.player_name} (temporada ${payment.season}) a «${PLAN_LABEL[plan]}»? ` +
+          "Se rehacen las cuotas pendientes; lo ya pagado se respeta.",
+      )
+    )
+      return;
+    setChangingPlan(true);
+    const { error } = await supabase.rpc("choose_payment_plan", {
+      _player_id: payment.player_id!,
+      _season: payment.season!,
+      _plan: plan,
+    });
+    setChangingPlan(false);
+    if (error) return toast.error(userMessage(error, "No se pudo cambiar el tipo de cuota"));
+    toast.success(`Tipo de cuota cambiado a «${PLAN_LABEL[plan]}»`);
+    setPlansVersion((v) => v + 1);
     setSelected(null);
     loadData();
   };
@@ -492,6 +580,37 @@ export function PaymentsAdmin() {
                 </div>
               </div>
 
+              {isSeasonFee(selected) &&
+                (() => {
+                  const confirmed = selectedPlans.get(
+                    planKey(selected.player_id!, selected.season!),
+                  );
+                  const current: PlanKind =
+                    confirmed?.plan ?? (selected.installment_no === 0 ? "single" : "installments");
+                  const other: PlanKind = current === "single" ? "installments" : "single";
+                  return (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-border p-3 text-sm">
+                      <div>
+                        <span className="text-muted-foreground">Tipo de cuota: </span>
+                        <span className="font-medium">{PLAN_LABEL[current]}</span>
+                        <p className="text-xs text-muted-foreground">
+                          {confirmed
+                            ? `Confirmado el ${new Date(confirmed.confirmed_at).toLocaleDateString("es-ES")}`
+                            : "La familia aún no lo ha confirmado"}
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={changingPlan}
+                        onClick={() => changePlan(selected, other)}
+                      >
+                        Cambiar a {PLAN_LABEL[other].toLowerCase()}
+                      </Button>
+                    </div>
+                  );
+                })()}
+
               {selected.receipt_url ? (
                 <div className="rounded border border-border p-3">
                   <div className="mb-2 text-sm font-medium">Justificantes</div>
@@ -613,6 +732,14 @@ export function PaymentsParent({ playerId }: { playerId?: string } = {}) {
     payments.map((p) => p.id),
     receiptsVersion,
   );
+  const [plansVersion, setPlansVersion] = useState(0);
+  const plans = usePaymentPlans(
+    payments.filter(isSeasonFee).map((p) => p.player_id!),
+    plansVersion,
+  );
+  // Elección provisional (aún sin confirmar) por jugador y temporada.
+  const [choices, setChoices] = useState<Record<string, PlanKind>>({});
+  const [confirmingKey, setConfirmingKey] = useState<string | null>(null);
 
   // Tipos de cuota aplicables según el equipo de los hijos o del propio senior.
   useEffect(() => {
@@ -685,19 +812,25 @@ export function PaymentsParent({ playerId }: { playerId?: string } = {}) {
     }
   };
 
-  const chooseSingle = async (pId: string, season: string, amount: number) => {
+  // Confirmar el tipo de cuota: después la familia ya no lo puede cambiar.
+  const confirmPlan = async (pId: string, season: string, plan: PlanKind, amount?: number) => {
     if (
       !window.confirm(
-        `Se sustituirán los tres plazos por un pago único de ${euros(amount)}. ¿Continuar?`,
+        `Vas a confirmar «${PLAN_LABEL[plan]}»${amount != null ? ` (${euros(amount)})` : ""}. ` +
+          "Después no podrás cambiarlo; si lo necesitas, tendrás que pedírselo al club. ¿Confirmar?",
       )
     )
       return;
-    const { error } = await supabase.rpc("choose_single_payment", {
+    setConfirmingKey(planKey(pId, season));
+    const { error } = await supabase.rpc("choose_payment_plan", {
       _player_id: pId,
       _season: season,
+      _plan: plan,
     });
-    if (error) return toast.error(userMessage(error, "No se pudo cambiar a pago único"));
-    toast.success("Cambiado a pago único");
+    setConfirmingKey(null);
+    if (error) return toast.error(userMessage(error, "No se pudo confirmar el tipo de cuota"));
+    toast.success("Tipo de cuota confirmado");
+    setPlansVersion((v) => v + 1);
     loadPayments();
   };
 
@@ -712,13 +845,66 @@ export function PaymentsParent({ playerId }: { playerId?: string } = {}) {
   }, [payments]);
 
   const today = todayLocalISO();
-  const pendingAmount = payments
-    .filter((p) => p.status !== "paid")
-    .reduce((s, p) => s + Number(p.amount), 0);
+
+  // Situación de cada jugador/temporada: tipo de cuota (confirmado o la
+  // elección provisional) e importes de cada opción.
+  const views = groups.map((group) => {
+    const first = group[0];
+    const seasonFee = isSeasonFee(first);
+    const key = seasonFee ? planKey(first.player_id!, first.season!) : "";
+    const confirmed = seasonFee ? plans.get(key) : undefined;
+    const emitted = planOfRows(group);
+    const unpaid = group
+      .filter((p) => p.status !== "paid")
+      .reduce((sum, p) => sum + Number(p.amount), 0);
+    const schedule = first.fee_type ? schedules[first.fee_type as FeeType] : undefined;
+    // Importe pendiente de cada opción: el de las cuotas emitidas si coincide
+    // con ellas; si no, el de la tabla de cuotas.
+    const amountFor = (plan: PlanKind): number | undefined =>
+      plan === emitted
+        ? unpaid
+        : !schedule
+          ? undefined
+          : plan === "single"
+            ? schedule.single
+            : schedule.installments.reduce((sum, n) => sum + n, 0);
+    const plazos = group.filter((p) => (p.installment_no ?? 0) >= 1);
+    const p1 = plazos.find((p) => p.installment_no === 1);
+    const canSingle =
+      emitted === "single" ||
+      (plazos.length === 3 &&
+        plazos.every((p) => p.status === "pending" && !p.receipt_url) &&
+        !!p1?.due_date &&
+        today <= p1.due_date);
+    const needsChoice = seasonFee && !confirmed;
+    const selected: PlanKind = needsChoice ? (choices[key] ?? emitted) : emitted;
+    const pending = needsChoice ? (amountFor(selected) ?? unpaid) : unpaid;
+    const toPay = needsChoice
+      ? selected === "single"
+        ? 1
+        : plazos.length
+      : group.filter((p) => p.status !== "paid").length;
+    return {
+      group,
+      first,
+      key,
+      confirmed,
+      needsChoice,
+      selected,
+      amountFor,
+      canSingle,
+      pending,
+      toPay,
+    };
+  });
+
+  const pendingAmount = views.reduce((sum, v) => sum + v.pending, 0);
   const paidAmount = payments
     .filter((p) => p.status === "paid")
     .reduce((s, p) => s + Number(p.amount), 0);
-  const allPaid = payments.length > 0 && payments.every((p) => p.status === "paid");
+  const pendingCount = views.reduce((sum, v) => sum + v.toPay, 0);
+  const provisional = views.some((v) => v.needsChoice);
+  const allPaid = payments.length > 0 && pendingCount === 0;
 
   return (
     <div className="space-y-4">
@@ -734,12 +920,14 @@ export function PaymentsParent({ playerId }: { playerId?: string } = {}) {
                 ? "Sin cuotas emitidas"
                 : allPaid
                   ? "✓ Al día"
-                  : `${payments.filter((p) => p.status !== "paid").length} por pagar`}
+                  : `${pendingCount} por pagar`}
             </div>
           </div>
           <div className="space-y-1 text-right">
             <div>
-              <div className="text-xs text-muted-foreground">Importe pendiente</div>
+              <div className="text-xs text-muted-foreground">
+                Importe pendiente{provisional && " (provisional)"}
+              </div>
               <div className="text-lg font-bold text-orange-500">{euros(pendingAmount)}</div>
             </div>
             <div>
@@ -758,21 +946,18 @@ export function PaymentsParent({ playerId }: { playerId?: string } = {}) {
       {loading ? (
         <p className="py-4 text-center text-sm text-muted-foreground">Cargando...</p>
       ) : (
-        groups.map((group) => {
-          const first = group[0];
-          const plazos = group.filter((p) => (p.installment_no ?? 0) >= 1);
-          const p1 = plazos.find((p) => p.installment_no === 1);
-          const canSingle =
-            !!first.player_id &&
-            !!first.season &&
-            plazos.length === 3 &&
-            plazos.every((p) => p.status === "pending" && !p.receipt_url) &&
-            !!p1?.due_date &&
-            today <= p1.due_date;
-          const singleAmount = first.fee_type
-            ? schedules[first.fee_type as FeeType]?.single
-            : undefined;
-          return (
+        views.map(
+          ({
+            group,
+            first,
+            key,
+            confirmed,
+            needsChoice,
+            selected,
+            amountFor,
+            canSingle,
+            pending,
+          }) => (
             <Card key={`${first.player_id}-${first.season}`}>
               <CardHeader className="pb-2">
                 <CardTitle className="text-base">
@@ -783,96 +968,151 @@ export function PaymentsParent({ playerId }: { playerId?: string } = {}) {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
-                {group.map((payment) => {
-                  const config = statusConfig[payment.status];
-                  const Icon = config.icon;
-                  // Un justificante enviado no se cambia: solo se puede aportar
-                  // otro si el club rechazó el anterior.
-                  const canUpload =
-                    payment.status !== "paid" &&
-                    (!payment.receipt_url || payment.status === "rejected");
-                  const inputId = `receipt-${payment.id}`;
-                  return (
-                    <div key={payment.id} className={`rounded-lg border p-3 ${config.color}`}>
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <div className="text-sm font-medium text-foreground">
-                            {payment.period}
-                          </div>
-                          {payment.due_date && (
-                            <div className="text-xs text-muted-foreground">
-                              Fecha límite: {fmtDate(payment.due_date)}
-                            </div>
-                          )}
-                        </div>
-                        <div className="text-right">
-                          <div className="text-sm font-bold text-foreground">
-                            {euros(payment.amount)}
-                          </div>
-                          <Badge variant="outline" className="mt-1 text-xs">
-                            <Icon className="mr-1 h-3 w-3" />
-                            {pendingLabel(payment)}
-                          </Badge>
-                        </div>
-                      </div>
-                      {payment.status === "rejected" && (
-                        <p className="mt-1 text-xs">
-                          El club no ha podido validar el justificante. Revisa el importe y sube uno
-                          nuevo, o contacta con la administración.
-                        </p>
-                      )}
-                      {canUpload && (
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          <label
-                            htmlFor={inputId}
-                            className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded border border-dashed border-border px-3 py-2 text-xs text-foreground transition hover:border-primary"
+                {needsChoice && (
+                  <div className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-3">
+                    <p className="text-sm font-medium">Elige el tipo de cuota</p>
+                    <div
+                      className="grid grid-cols-2 gap-2"
+                      role="radiogroup"
+                      aria-label="Tipo de cuota"
+                    >
+                      {(["installments", "single"] as PlanKind[]).map((plan) => {
+                        const amount = amountFor(plan);
+                        const disabled = amount == null || (plan === "single" && !canSingle);
+                        const active = selected === plan;
+                        return (
+                          <button
+                            key={plan}
+                            type="button"
+                            role="radio"
+                            aria-checked={active}
+                            disabled={disabled}
+                            onClick={() => setChoices((prev) => ({ ...prev, [key]: plan }))}
+                            className={`rounded-md border p-2 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                              active
+                                ? "border-primary bg-primary/10"
+                                : "border-border hover:border-primary"
+                            }`}
                           >
-                            <Upload className="h-4 w-4" />
-                            {uploadingId === payment.id
-                              ? "Subiendo…"
-                              : payment.receipt_url
-                                ? "Subir un nuevo justificante"
-                                : "Subir justificante"}
-                            <input
-                              id={inputId}
-                              type="file"
-                              className="sr-only"
-                              accept="image/*,application/pdf"
-                              disabled={uploadingId !== null}
-                              onChange={(e) => {
-                                const file = e.target.files?.[0];
-                                if (file) handleUploadReceipt(payment.id, file);
-                                e.target.value = "";
-                              }}
-                            />
-                          </label>
-                        </div>
-                      )}
-                      {payment.receipt_url && (
-                        <div className="mt-2 rounded bg-background p-2">
-                          <ReceiptHistory
-                            payment={payment}
-                            receipts={receiptsByPayment.get(payment.id) ?? []}
-                          />
-                        </div>
-                      )}
+                            <div className="text-sm font-semibold">{PLAN_LABEL[plan]}</div>
+                            <div className="text-xs text-muted-foreground">
+                              {amount != null ? euros(amount) : "—"}
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
-                  );
-                })}
-                {canSingle && singleAmount != null && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full"
-                    onClick={() => chooseSingle(first.player_id!, first.season!, singleAmount)}
-                  >
-                    Cambiar a pago único ({euros(singleAmount)})
-                  </Button>
+                    {!canSingle && (
+                      <p className="text-xs text-muted-foreground">
+                        El pago único solo se puede elegir antes de que venza el primer plazo.
+                      </p>
+                    )}
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-muted-foreground">Importe pendiente (provisional)</span>
+                      <span className="font-bold text-orange-500">{euros(pending)}</span>
+                    </div>
+                    <Button
+                      size="sm"
+                      className="w-full"
+                      disabled={confirmingKey === key}
+                      onClick={() =>
+                        confirmPlan(first.player_id!, first.season!, selected, amountFor(selected))
+                      }
+                    >
+                      {confirmingKey === key ? "Confirmando…" : "Confirmar cuota"}
+                    </Button>
+                  </div>
                 )}
+                {confirmed && (
+                  <p className="text-xs text-muted-foreground">
+                    Tipo de cuota:{" "}
+                    <span className="font-medium text-foreground">
+                      {PLAN_LABEL[confirmed.plan]}
+                    </span>{" "}
+                    · confirmado. Para cambiarlo, contacta con el club.
+                  </p>
+                )}
+                {!needsChoice &&
+                  group.map((payment) => {
+                    const config = statusConfig[payment.status];
+                    const Icon = config.icon;
+                    // Un justificante enviado no se cambia: solo se puede aportar
+                    // otro si el club rechazó el anterior.
+                    const canUpload =
+                      payment.status !== "paid" &&
+                      (!payment.receipt_url || payment.status === "rejected");
+                    const inputId = `receipt-${payment.id}`;
+                    return (
+                      <div key={payment.id} className={`rounded-lg border p-3 ${config.color}`}>
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <div className="text-sm font-medium text-foreground">
+                              {payment.period}
+                            </div>
+                            {payment.due_date && (
+                              <div className="text-xs text-muted-foreground">
+                                Fecha límite: {fmtDate(payment.due_date)}
+                              </div>
+                            )}
+                          </div>
+                          <div className="text-right">
+                            <div className="text-sm font-bold text-foreground">
+                              {euros(payment.amount)}
+                            </div>
+                            <Badge variant="outline" className="mt-1 text-xs">
+                              <Icon className="mr-1 h-3 w-3" />
+                              {pendingLabel(payment)}
+                            </Badge>
+                          </div>
+                        </div>
+                        {payment.status === "rejected" && (
+                          <p className="mt-1 text-xs">
+                            El club no ha podido validar el justificante. Revisa el importe y sube
+                            uno nuevo, o contacta con la administración.
+                          </p>
+                        )}
+                        {canUpload && (
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            <label
+                              htmlFor={inputId}
+                              className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded border border-dashed border-border px-3 py-2 text-xs text-foreground transition hover:border-primary"
+                            >
+                              <Upload className="h-4 w-4" />
+                              {uploadingId === payment.id
+                                ? "Subiendo…"
+                                : payment.receipt_url
+                                  ? "Subir un nuevo justificante"
+                                  : "Subir justificante"}
+                              <input
+                                id={inputId}
+                                type="file"
+                                className="sr-only"
+                                accept="image/*,application/pdf"
+                                disabled={uploadingId !== null}
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  if (file) handleUploadReceipt(payment.id, file);
+                                  e.target.value = "";
+                                }}
+                              />
+                            </label>
+                          </div>
+                        )}
+                        {payment.receipt_url && (
+                          <div className="mt-2 rounded bg-background p-2">
+                            <ReceiptHistory
+                              payment={payment}
+                              receipts={receiptsByPayment.get(payment.id) ?? []}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
               </CardContent>
             </Card>
-          );
-        })
+          ),
+        )
       )}
     </div>
   );

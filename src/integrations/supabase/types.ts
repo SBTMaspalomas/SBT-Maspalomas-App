@@ -766,6 +766,33 @@ export type Database = {
         };
         Relationships: [];
       };
+      payment_plans: {
+        Row: {
+          player_id: string;
+          season: string;
+          plan: string;
+          installment_due_dates: string[] | null;
+          confirmed_by: string | null;
+          confirmed_at: string;
+        };
+        Insert: {
+          player_id: string;
+          season: string;
+          plan: string;
+          installment_due_dates?: string[] | null;
+          confirmed_by?: string | null;
+          confirmed_at?: string;
+        };
+        Update: {
+          player_id?: string;
+          season?: string;
+          plan?: string;
+          installment_due_dates?: string[] | null;
+          confirmed_by?: string | null;
+          confirmed_at?: string;
+        };
+        Relationships: [];
+      };
       payment_receipts: {
         Row: {
           id: string;
@@ -1171,8 +1198,8 @@ export type Database = {
         Args: { _kind: string; _team_id: string | null };
         Returns: boolean;
       };
-      choose_single_payment: {
-        Args: { _player_id: string; _season: string };
+      choose_payment_plan: {
+        Args: { _player_id: string; _season: string; _plan: string };
         Returns: undefined;
       };
       clear_my_provisioned_password: {
