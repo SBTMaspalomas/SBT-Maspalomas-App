@@ -641,6 +641,7 @@ export type Database = {
           new_date: string | null;
           new_time: string | null;
           new_venue: string | null;
+          notified_at: string | null;
           old_date: string | null;
           old_time: string | null;
           old_venue: string | null;
@@ -653,6 +654,7 @@ export type Database = {
           new_date?: string | null;
           new_time?: string | null;
           new_venue?: string | null;
+          notified_at?: string | null;
           old_date?: string | null;
           old_time?: string | null;
           old_venue?: string | null;
@@ -665,6 +667,7 @@ export type Database = {
           new_date?: string | null;
           new_time?: string | null;
           new_venue?: string | null;
+          notified_at?: string | null;
           old_date?: string | null;
           old_time?: string | null;
           old_venue?: string | null;
@@ -678,6 +681,39 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      push_subscriptions: {
+        Row: {
+          auth: string;
+          created_at: string;
+          endpoint: string;
+          id: string;
+          p256dh: string;
+          updated_at: string;
+          user_agent: string | null;
+          user_id: string;
+        };
+        Insert: {
+          auth: string;
+          created_at?: string;
+          endpoint: string;
+          id?: string;
+          p256dh: string;
+          updated_at?: string;
+          user_agent?: string | null;
+          user_id: string;
+        };
+        Update: {
+          auth?: string;
+          created_at?: string;
+          endpoint?: string;
+          id?: string;
+          p256dh?: string;
+          updated_at?: string;
+          user_agent?: string | null;
+          user_id?: string;
+        };
+        Relationships: [];
       };
       payments: {
         Row: {
@@ -1172,9 +1208,17 @@ export type Database = {
           team_name: string | null;
         }[];
       };
+      match_notification_recipients: {
+        Args: { _team_id: string };
+        Returns: { user_id: string }[];
+      };
       purge_expired_credentials: {
         Args: Record<PropertyKey, never>;
         Returns: number;
+      };
+      register_push_subscription: {
+        Args: { _endpoint: string; _p256dh: string; _auth: string; _user_agent?: string | null };
+        Returns: undefined;
       };
       reset_adult_pin: {
         Args: { _family_id: string };
@@ -1186,6 +1230,10 @@ export type Database = {
       };
       set_player_dorsal: {
         Args: { _player_id: string; _team_id: string; _dorsal: number };
+        Returns: undefined;
+      };
+      unregister_push_subscription: {
+        Args: { _endpoint: string };
         Returns: undefined;
       };
       verify_adult_pin: {

@@ -114,3 +114,29 @@ describe("estilo del cartel", () => {
     expect(s.footerText).toBe("");
   });
 });
+
+describe("próxima jornada · cambios de horario", () => {
+  it("marca los partidos con cambio reciente indicados", () => {
+    const days = buildJornada(
+      [match({ id: "a", match_date: "2026-12-23" }), match({ id: "b", match_date: "2026-12-24" })],
+      [],
+      {
+        start: "2026-12-21",
+        end: "2026-12-27",
+        clubName: "SBT",
+        labelMode: "name",
+        changedIds: new Set(["b"]),
+      },
+    );
+    expect(days.flatMap((d) => d.entries.map((e) => [e.id, e.scheduleChanged]))).toEqual([
+      ["a", false],
+      ["b", true],
+    ]);
+  });
+
+  it("la marca del cartel está activada por defecto y se puede desactivar", () => {
+    expect(parseJornadaStyle(null).markChanges).toBe(true);
+    expect(parseJornadaStyle(JSON.stringify({ markChanges: false })).markChanges).toBe(false);
+    expect(parseJornadaStyle(JSON.stringify({ markChanges: "no" })).markChanges).toBe(true);
+  });
+});

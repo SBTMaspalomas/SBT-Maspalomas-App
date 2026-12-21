@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { MatchRow } from "@/lib/matches";
 import { COMPETITIONS, defaultProvisional, isCompetition } from "@/lib/calendar";
 import { userMessage } from "@/lib/errors";
+import { notifyScheduleChanges } from "@/lib/push";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -124,6 +125,17 @@ export function MatchFormDialog({
     toast.success(match ? "Partido actualizado" : "Partido creado");
     onOpenChange(false);
     onSaved();
+    // Cambio de fecha, hora o pabellón: aviso al móvil de familias y jugadores.
+    if (
+      match &&
+      (fields.match_date !== match.match_date ||
+        fields.match_time !== (match.match_time?.slice(0, 5) || null) ||
+        fields.venue !== match.venue)
+    ) {
+      notifyScheduleChanges([match.id]).then((sent) => {
+        if (sent > 0) toast.info(`Aviso del cambio enviado a ${sent} móvil(es)`);
+      });
+    }
   };
 
   return (

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { AlertTriangle, Download, Info, Loader2, Upload } from "lucide-react";
 import { userMessage } from "@/lib/errors";
 import { downloadCsvText } from "@/lib/csvExport";
+import { notifyScheduleChanges } from "@/lib/push";
 import type { MatchRow } from "@/lib/matches";
 import {
   MATCH_CSV_TEMPLATE,
@@ -105,6 +106,12 @@ export function MatchesCsvImport({
         summary.update > 0 && `${summary.update} actualizado(s)`,
       ].filter(Boolean);
       toast.success(`Partidos importados: ${parts.join(", ")}`);
+      // Los partidos actualizados cuyo horario cambió se avisan al móvil (la
+      // función solo envía los cambios registrados aún no avisados).
+      const updatedIds = plans.flatMap((p) => (p.kind === "update" ? [p.existingId] : []));
+      notifyScheduleChanges(updatedIds).then((sent) => {
+        if (sent > 0) toast.info(`Aviso de cambios de horario enviado a ${sent} móvil(es)`);
+      });
       setParsed(null);
       onDone();
     } finally {

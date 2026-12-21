@@ -64,6 +64,7 @@ function sampleData(style: JornadaPosterStyle): PosterData {
     venue,
     venueAddress: "",
     cancelled: false,
+    scheduleChanged: id === "2",
   });
   const e = [
     entry("1", 2, "20:30", ["Mini A", "MiniBasket"], "Gran Canaria", false, "Pab. Vega San José"),
@@ -218,6 +219,7 @@ export function JornadaPosterSettings() {
                 ["showLogo", "Mostrar el logo del club"],
                 ["highlightHome", "Resaltar los partidos en casa"],
                 ["showVenue", "Mostrar el pabellón"],
+                ["markChanges", "Marcar los cambios de horario recientes"],
               ] as const
             ).map(([k, label]) => (
               <label key={k} className="flex items-center justify-between gap-2 text-sm">

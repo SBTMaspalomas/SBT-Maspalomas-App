@@ -48,6 +48,26 @@ partidos, competición, horario provisional e historial de cambios de horario
 - Si más adelante se usa `supabase db push`, marcarla como aplicada con
   `supabase migration repair --status applied 20261221130000`.
 
+## ⏳ Tercera migración pendiente de aplicar (2026-12-21)
+
+`supabase/migrations/20261221140000_avisos_horario.sql` — convocatorias que se
+actualizan solas con su partido y notificaciones push de cambios de horario
+(detalle en `PRODUCT_SPEC.md` §8.12).
+
+- Requiere M1–M6 y **`20261221130000_calendarios.sql`** (aplicar después de ella).
+  Es **aditiva e idempotente**.
+- Se aplica igual: **copia de seguridad** → pegar el fichero completo en el
+  **editor SQL** → ejecutar.
+- Además hay que **desplegar la Edge Function `push-notifications`** y configurar
+  sus claves VAPID (pasos en el `README.md` principal, «Despliegue»). Conviene
+  volver a desplegar también `admin-provision-parents`, porque ahora comparte el
+  código CORS de `supabase/functions/_shared/` (su comportamiento no cambia).
+- Sin la migración la app sigue funcionando, pero las convocatorias no se
+  sincronizan y activar los avisos falla. Sin la función o sin las claves, la
+  tarjeta de avisos simplemente no aparece.
+- Si más adelante se usa `supabase db push`, marcarla como aplicada con
+  `supabase migration repair --status applied 20261221140000`.
+
 Lo que sigue describe cómo se aplicaron M1–M6, como referencia.
 
 Explicación para no técnicos: [`GUIA_DECISIONES.md`](../../GUIA_DECISIONES.md).

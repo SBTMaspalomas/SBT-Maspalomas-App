@@ -2,7 +2,9 @@
 
 > Documento técnico-funcional que describe **todo lo implementado** en la aplicación de gestión del club de baloncesto **SBT Maspalomas** ("El Baloncesto en el Sur · Gran Canaria").
 >
-> Última revisión del código: **2026-12-21** (rama `claude/nifty-davinci-gn92yg`). Incorpora **«Calendarios»** (§7.19), que sustituye a «Partidos»: filtros por equipo(s), hijo/a, fechas (próximos, semana, mes, entre fechas, temporada), competición y casa/fuera, vista **agrupada por fecha o por equipo** y filtros recordados por usuario y perfil; cada perfil abre con «sus» equipos (familia: los de sus hijos). **Edición de partidos** por admin (todos) y entrenador (sus equipos), **competición** (Insular/Autonómica/Otra), **horario provisional** e **historial automático de cambios** de fecha, hora o pabellón (también al reimportar el CSV), con aviso **«Horario cambiado · antes: …»** durante 7 días. El inicio de las familias muestra **«Próximos partidos de tus hijos»** y los **cambios de horario** recientes (§6.3). Requiere la migración `20261221130000_calendarios.sql` (§8.11), **pendiente de aplicar a mano**.
+> Última revisión del código: **2026-12-21** (rama `claude/nifty-davinci-gn92yg`, 2.ª entrega). Incorpora los **avisos de cambio de horario**: las **convocatorias vinculadas a un partido se actualizan solas** cuando cambia su fecha, hora o pabellón (§7.7); **notificaciones push al móvil** de esos cambios a familias, jugadores y entrenadores del equipo (Edge Function `push-notifications`, service worker `public/sw.js`, tarjeta «Avisos en este móvil», app instalable con manifest e iconos; §7.25); y la marca **«Horario cambiado»** en la «Próxima jornada» y su cartel (§7.24). Requiere la migración `20261221140000_avisos_horario.sql` (§8.12), desplegar la Edge Function y configurar sus claves VAPID (§8.8), **pendientes de hacer a mano**.
+>
+> Revisión previa: **2026-12-21** (rama `claude/nifty-davinci-gn92yg`, 1.ª entrega). Incorpora **«Calendarios»** (§7.19), que sustituye a «Partidos»: filtros por equipo(s), hijo/a, fechas (próximos, semana, mes, entre fechas, temporada), competición y casa/fuera, vista **agrupada por fecha o por equipo** y filtros recordados por usuario y perfil; cada perfil abre con «sus» equipos (familia: los de sus hijos). **Edición de partidos** por admin (todos) y entrenador (sus equipos), **competición** (Insular/Autonómica/Otra), **horario provisional** e **historial automático de cambios** de fecha, hora o pabellón (también al reimportar el CSV), con aviso **«Horario cambiado · antes: …»** durante 7 días. El inicio de las familias muestra **«Próximos partidos de tus hijos»** y los **cambios de horario** recientes (§6.3). Requiere la migración `20261221130000_calendarios.sql` (§8.11), **pendiente de aplicar a mano**.
 >
 > Revisión previa: **2026-12-21** (rama `claude/relaxed-carson-tx5mol`). Incorpora la **«Próxima jornada»** (§7.24): nueva vista del menú para todos los roles con los partidos de todos los equipos del club en los próximos 7 días, calculada automáticamente del calendario (`matches`), y la **exportación del cartel «Partidos de la semana» en PNG** para admin y entrenador (descarga o compartir), cuyo **estilo edita el administrador** en «Configuración» (colores, título, tipografía, logo, pie…; JSON en `app_settings.jornada_poster_style`). Sin cambios de base de datos.
 >
@@ -183,6 +185,7 @@ Se han retirado «Registro federativo» como entrada de menú (ahora es el paso 
 - **Familias (2026-12-21):** el inicio de los Adultos Responsables **no repite** los accesos a «Chats» y «Cuotas y pagos» (están en el menú). En su lugar destaca las **comunicaciones importantes sin revisar**: si hay mensajes del club sin leer en el chat privado (`private_messages.is_read = false` de otro remitente), muestra un aviso que abre directamente esa conversación (evento `open-private-chat`). También muestra el botón **«Añadir hijo/a»** (§7.1-bis). Senior, staff, entrenador y admin conservan sus accesos rápidos.
 - **Próxima jornada (2026-12-21):** todos los roles tienen en el inicio un acceso rápido **«Próxima jornada»** que abre la vista de §7.24.
 - **Calendarios (2026-12-21):** el acceso rápido «Próximos partidos» pasa a ser **«Calendarios»** (§7.19). El inicio de los **Adultos Responsables con hijos** muestra, antes de los accesos rápidos, el panel **`FamilyMatches.tsx`**: un aviso **«Cambios de horario»** con los partidos de sus hijos cuya fecha, hora o pabellón cambió en los últimos 7 días (horario nuevo y anterior), y **«Próximos partidos de tus hijos»** (los 5 siguientes de todos los equipos de cada hijo, con «Juega: …») con el botón «Ver todos en Calendarios».
+- **Avisos en este móvil (2026-12-21):** el inicio de los Adultos Responsables, de los jugadores senior y de los entrenadores muestra la tarjeta **`PushToggle.tsx`** para activar o desactivar las notificaciones push de cambios de horario en ese dispositivo (§7.25). No aparece si el club aún no ha configurado las claves.
 
 ---
 
@@ -299,6 +302,8 @@ Panel de administración de usuarios registrados:
 - **Refresco en vivo** de respuestas y doblados mediante **Supabase Realtime** (canal suscrito a `convocatoria_responses` y `convocatoria_extra_players` filtrados por la convocatoria abierta).
 
 **Player**: lista **filtrada** a las convocatorias que le corresponden — las de su(s) equipo(s) (por `players.team_id` o `player_teams`) o aquellas en las que le han **doblado** (`convocatoria_extra_players`) — con opción de **confirmar asistencia** o **reportar un problema** (llegaré tarde / no puedo asistir / lesión / otro, con notas). Las respuestas se guardan en `convocatoria_responses`.
+
+**Sincronización con el partido (2026-12-21, migración §8.12).** Cuando cambia la fecha, la hora o el pabellón de un partido —a mano en «Calendarios» o por reimportación CSV—, el trigger **`matches_sync_convocatorias`** (`AFTER UPDATE` en `matches`, `SECURITY DEFINER`) actualiza las convocatorias vinculadas (`match_id`): la **fecha** se desplaza los mismos días que el partido (una convocatoria del día anterior sigue siendo del día anterior); la **hora** pasa a ser la nueva si coincidía con la del partido o estaba vacía, y si el entrenador había puesto otra (p. ej. quedar 45 minutos antes) se conserva esa diferencia respecto a la nueva hora; el **lugar** pasa a ser el nuevo pabellón si coincidía con el anterior o estaba vacío, y un punto de encuentro distinto se respeta. Las respuestas ya dadas se conservan.
 
 Los identificadores se integran con el contexto de auth: `convocatorias.created_by` toma `user.id` del `useAuth`, y `convocatoria_responses.player_id` el jugador del perfil activo (el `childId` del perfil hijo o el `selfPlayerId` del jugador Senior).
 
@@ -510,6 +515,17 @@ Vista **«Próxima jornada»** del menú (icono calendario de rango), añadida e
 
 **Estilo editable (solo admin).** En «Configuración» → **«Cartel de la próxima jornada»** (`JornadaPosterSettings.tsx`) el admin edita, con vista previa en vivo sobre partidos de ejemplo: título, nombre del club en los partidos, pie de imagen opcional, tipografía (fuentes de sistema: Arial, Arial Black, Impact, Verdana, Tahoma, Trebuchet MS, Georgia), qué muestra la columna de equipo (**categoría** sin el rango de edades, p. ej. «Mini (10-11 años)» → «MINI», o **nombre del equipo**), los 10 colores (principal, cabecera, fila del día, partidos y partidos en casa, líneas) y si se muestran el logo, el pabellón y el resaltado de los partidos en casa. Botón «Valores por defecto». Se guarda como JSON en **`app_settings`** con la clave **`jornada_poster_style`** (`saveJornadaStyle`; la RLS `app_settings_admin_write` impide que otro rol lo cambie) y se lee con el hook **`useJornadaStyle`** (`src/hooks/use-jornada-style.ts`), que se refresca al instante con el evento `jornada-style-updated`. `parseJornadaStyle` valida cada campo (colores `#RRGGBB`, fuentes de la lista, textos de 80 caracteres como máximo) y usa el valor por defecto en cualquier campo ausente o inválido, así que un JSON corrupto nunca rompe la exportación.
 
+**Horario cambiado (2026-12-21).** Los partidos cuya fecha, hora o pabellón cambió en los últimos 7 días (`isRecentlyChanged`, §7.19) llevan la etiqueta **«HORARIO CAMBIADO»** en la lista de la jornada y, en el cartel exportado, el texto **«CAMBIO HORARIO»** bajo la hora (en el color principal, o en el texto de las filas en casa resaltadas). La marca del cartel se puede quitar en el estilo con **«Marcar los cambios de horario recientes»** (`markChanges`, activado por defecto). `buildJornada` recibe los partidos cambiados en `changedIds` y los marca en `JornadaEntry.scheduleChanged`. La marca «provisional» no se muestra en la jornada, por decisión del club.
+
+### 7.25 Notificaciones push de cambios de horario — `PushToggle.tsx`, `src/lib/push.ts`, Edge Function `push-notifications`
+
+Añadidas el 2026-12-21. Avisan **al móvil** cuando cambia la fecha, la hora o el pabellón de un partido.
+
+- **Quién las recibe**: los usuarios que devuelve `match_notification_recipients(equipo)` (§8.12): adultos responsables de los jugadores del equipo (equipo principal o `player_teams`), jugadores senior del equipo y sus entrenadores, **excepto quien hizo el cambio**, y solo en los dispositivos donde hayan activado los avisos.
+- **Activación** (tarjeta «Avisos en este móvil» en el inicio de familias, senior y entrenadores): pide permiso al navegador, registra el service worker **`public/sw.js`** (solo muestra notificaciones: no guarda caché ni intercepta peticiones), se suscribe con la clave pública VAPID que devuelve la función (acción `config`) y guarda la suscripción con la RPC `register_push_subscription` (tabla `push_subscriptions`). Estados: activados, desactivados, bloqueados por el navegador, navegador sin soporte y, en **iPhone/iPad, «añade la app a la pantalla de inicio»**: Apple solo permite notificaciones web a apps instaladas (iOS 16.4 o posterior). Para ello la app es instalable: `public/manifest.webmanifest` (modo `standalone`), iconos en `public/icons/` (generados del logo del club; si el logo cambia, hay que regenerarlos) y metaetiquetas en `src/routes/__root.tsx`. Al abrir la app con avisos activados, la suscripción se vuelve a asignar al usuario actual; al **cerrar sesión** se da de baja (`releasePushOnSignOut`, como máximo 3 s) para que un móvil compartido no siga recibiendo avisos de otra cuenta.
+- **Envío**: tras guardar un partido con otra fecha, hora o pabellón (`MatchFormDialog`) o tras una reimportación CSV con partidos actualizados (`MatchesCsvImport`), la app llama a la función con la acción `notify` y los partidos afectados (`notifyScheduleChanges`) y muestra cuántos móviles se avisaron. La función comprueba que el llamante es admin o entrenador de esos equipos, **reclama atómicamente** los cambios del historial aún no avisados (`match_schedule_changes.notified_at`), compone un aviso por partido (horario actual frente al primero no avisado, de modo que varios cambios seguidos llegan en uno solo; `message.ts`, con pruebas de Deno en `message_test.ts`), envía con **`web-push`** (cifrado `aes128gcm` y firma VAPID; comprobado en Deno 2) y borra las suscripciones caducadas (404/410). Al tocar la notificación se abre la app.
+- **Límites**: si la función no está desplegada o sin claves, la tarjeta no aparece y guardar sigue funcionando (el aviso simplemente no se envía). Los cambios hechos fuera de la app (p. ej. en el editor SQL) no se avisan hasta que alguien guarda de nuevo ese partido desde la app.
+
 Lógica pura en **`src/lib/jornada.ts`** (ventana, agrupación, fechas en español, `posterRange`, estilo por defecto y validación), con pruebas en `src/lib/__tests__/jornada.test.ts`. La descarga de ficheros pasa a un helper común, **`src/lib/download.ts`** (`downloadBlob`), que usa también `csvExport.ts`. Sin cambios de base de datos.
 
 ---
@@ -536,7 +552,8 @@ Tablas con **Row Level Security (RLS)** activada:
 | `standings` | Clasificación por equipo | Lectura autenticados; admin gestiona |
 | `club_events` | Eventos del club (torneos, campus…) | Lectura autenticados; admin gestiona |
 | `matches` | Partidos/calendario (rival, `is_home`, fecha/hora, pabellón+dirección, fase, `match_number` único, estado, `competition`, `is_provisional`, `schedule_changed_at`, `updated_by`) | Autenticados leen; `can_manage_team` (admin o coach del equipo) inserta (`created_by = auth.uid()`), edita y borra (§8.11) |
-| `match_schedule_changes` | Historial de cambios de fecha/hora/pabellón de cada partido (antes/después, quién y cuándo) | Autenticados leen; solo lo escribe el trigger `matches_track_changes` (§8.11) |
+| `match_schedule_changes` | Historial de cambios de fecha/hora/pabellón de cada partido (antes/después, quién y cuándo; `notified_at` cuando se avisó por push) | Autenticados leen; solo lo escribe el trigger `matches_track_changes` (§8.11) y la Edge Function (`notified_at`) |
+| `push_subscriptions` | Dispositivos con notificaciones push activadas (endpoint y claves de cifrado del navegador) | Cada usuario lee las suyas; se escriben solo con las RPC `register_push_subscription` / `unregister_push_subscription` (§8.12) |
 | `team_messages` | Mensajes de canales team/family/broadcast/admins/coaches/staff | Controlado por `user_can_access_team_channel` + `chat_channel_open`; admin puede borrar |
 | `chat_channels` | Config/estado de cada canal (`channel_key`, `kind`, `enabled`, `status`) | Lectura autenticados; gestión solo admin |
 | `private_messages` | Mensajes privados admin↔familia | Solo admin y familia receptora; admin puede borrar |
@@ -611,6 +628,9 @@ Añadidas de forma aditiva e idempotente, coherentes con las políticas RLS exis
 
 > **Actualización (2026-12-07).** `admin-provision-parents` acepta varios jugadores por cuenta (`playerIds`), comprueba antes que la familia no tenga ya adulto responsable y que los hermanos no pertenezcan a familias distintas, comprueba el error de cada paso y, si algo falla, **deshace** lo creado (desvincula y borra la familia nueva y borra el usuario). CORS: si existe el secreto `ALLOWED_ORIGIN` (una o varias URLs separadas por comas), solo esas webs pueden llamarla. Máximo 200 cuentas por llamada.
 
+> **Actualización (2026-12-21).** Las cabeceras CORS comunes están en `supabase/functions/_shared/cors.ts` (las usan las dos funciones).
+
+- **`push-notifications`** — notificaciones push de cambios de horario (§7.25). Acciones `config` (clave pública) y `notify` (admin o entrenador del equipo). `verify_jwt = true` en `config.toml`. **Secretos**: `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` (se generan una vez con `npx web-push generate-vapid-keys`), `VAPID_SUBJECT` opcional (`mailto:` del club; por defecto la URL del proyecto) y `ALLOWED_ORIGIN` opcional. Despliegue: `supabase secrets set VAPID_PUBLIC_KEY=… VAPID_PRIVATE_KEY=… VAPID_SUBJECT=mailto:…` y `supabase functions deploy push-notifications`. **Si se cambian las claves, todos los móviles tienen que volver a activar los avisos.**
 - **`admin-provision-parents`** — función `service_role` que crea cuentas de padre/tutor a partir de una lista de jugadores (§7.20). Verifica que el llamante es admin (consultando `user_roles`), genera usuario único + contraseña temporal + email sintético, marca `must_change_password`, vincula/crea la familia y el jugador, y persiste las credenciales en `provisioned_credentials`. El dominio sintético (`sbtmaspalomas.local`) debe coincidir con `SYNTHETIC_EMAIL_DOMAIN` de `src/lib/username.ts`.
 
 ### 8.9 Migraciones M1–M6 (aplicadas el 2026-12-21)
@@ -637,6 +657,19 @@ Se probó en un PostgreSQL 16 local tras aplicar todas las migraciones y M1–M6
 Se probó en un PostgreSQL 16 local tras aplicar todas las migraciones, M1–M6 y `20261221120000`: se aplica dos veces sin errores; el entrenador edita los partidos de su equipo aunque los creara otro (se conserva el autor y se registra el historial) y no puede editar, borrar ni mover partidos a otros equipos; la familia lee el historial pero no puede escribirlo; un cambio que no toca fecha/hora/pabellón no genera historial ni se puede falsear el aviso; la reimportación `INSERT … ON CONFLICT (match_number) DO UPDATE` registra el cambio; y borrar un partido borra su historial.
 
 Se aplica igual que M1–M6, **pegándola en el editor SQL** de Supabase, **al publicar el código**: sin ella, «Calendarios» se ve, pero **crear o editar un partido falla** (columnas nuevas) y no hay avisos ni historial de cambios.
+
+
+### 8.12 Migración de los avisos de cambio de horario (2026-12-21) — **pendiente de aplicar**
+
+`supabase/migrations/20261221140000_avisos_horario.sql`, aditiva e idempotente, que **requiere M1–M6 y la de §8.11**:
+- Trigger **`matches_sync_convocatorias`** (`AFTER UPDATE OF match_date, match_time, venue`, solo si alguno cambia): actualiza las convocatorias vinculadas como se describe en §7.7.
+- Tabla **`push_subscriptions`** (usuario, `endpoint` único, `p256dh`, `auth`, navegador) con RLS de lectura propia y sin escritura directa; RPC **`register_push_subscription`** (alta o reasignación del dispositivo al usuario actual; valida que el endpoint sea `https://` y los tamaños) y **`unregister_push_subscription`** (baja de un dispositivo propio). Ninguna es ejecutable por `anon`.
+- Columna **`match_schedule_changes.notified_at`** e índice parcial de cambios pendientes de avisar.
+- Función **`match_notification_recipients(_team_id)`** (`SECURITY DEFINER`, solo `service_role`): responsables de los jugadores del equipo (principal o `player_teams`), jugadores senior del equipo y entrenadores (`coach_teams`).
+
+Se probó en un PostgreSQL 16 local con todas las migraciones anteriores: se aplica dos veces sin errores; al mover un partido dos días y cambiar hora y pabellón, la convocatoria que copiaba el partido toma los datos nuevos, la de «el día antes a las 9:15 en la puerta del colegio» pasa al nuevo día anterior a la misma distancia horaria y conserva el lugar, y la que no tenía hora ni lugar toma los del partido; cambiar solo las notas no las toca; los destinatarios incluyen a la familia de un jugador de otro equipo que juega en este por `player_teams`; un usuario no ve las suscripciones de otro ni puede escribir en la tabla; un dispositivo se reasigna al cambiar de cuenta; `anon` y `authenticated` no pueden ejecutar `match_notification_recipients`.
+
+Se aplica **pegándola en el editor SQL** de Supabase **al publicar el código**. Sin ella el código sigue funcionando, pero las convocatorias no se sincronizan y la tarjeta de avisos falla al activarse.
 
 ---
 
@@ -684,7 +717,8 @@ Se aplica igual que M1–M6, **pegándola en el editor SQL** de Supabase, **al p
 4. ~~Componentes no enlazados~~: `PlayersList.tsx` y `Board.tsx` ya no existen.
 5. **Un `as any` residual** sobre `players.id_card_number` (columna heredada) tolerado en `use-club-data`.
 6. El botón *"Reiniciar datos demo"* en la cabecera resetea el store local (utilidad de desarrollo).
-7. **Convocatoria vinculada a un partido**: al vincularla se copian la fecha y la hora del partido; si después cambia el horario del partido (edición o reimportación CSV), la convocatoria **no se actualiza sola** y hay que corregirla a mano (§7.7, §7.19).
+7. ~~Convocatoria vinculada a un partido sin sincronizar~~: resuelto el 2026-12-21 con el trigger `matches_sync_convocatorias` (§7.7, §8.12).
+8. **Iconos de la app instalable** (`public/icons/`): se generaron a partir del logo actual; si el admin cambia el logo en «Configuración», los iconos de la pantalla de inicio no cambian hasta regenerarlos.
 
 > El plan priorizado de lo que falta (Calendario/GesDeportiva, Equipaciones, Ficha Federativa PDF, Convocatorias completas, Asistencia en Supabase, etc.) se mantiene en [`ROADMAP.md`](./ROADMAP.md).
 
@@ -731,7 +765,7 @@ src/
 │       ├── route.tsx          # Guard de sesión
 │       └── index.tsx          # ClubApp (app principal)
 ├── components/
-│   ├── club/                  # Módulos de dominio (40 componentes)
+│   ├── club/                  # Módulos de dominio (41 componentes)
 │   │   ├── RegistrationFlow.tsx   ValidationConsole.tsx
 │   │   ├── Payments.tsx           CuotaAnual.tsx
 │   │   ├── Chats.tsx              ChatsManager.tsx
@@ -745,6 +779,7 @@ src/
 │   │   ├── DorsalManager.tsx      EquipmentSizes.tsx
 │   │   ├── Calendars.tsx          MatchesCsvImport.tsx
 │   │   ├── MatchCard.tsx          MatchFormDialog.tsx        FamilyMatches.tsx
+│   │   ├── PushToggle.tsx
 │   │   ├── NewsBoard.tsx
 │   │   ├── NextMatchday.tsx       JornadaPosterPreview.tsx   JornadaPosterSettings.tsx
 │   │   ├── MyDocuments.tsx        RegistrationRequests.tsx
@@ -768,6 +803,7 @@ src/
 │   ├── childDraft.ts          # Datos/validación de un menor (registro y «Añadir hijo/a»)
 │   ├── realtime.ts            # Nombres únicos para suscripciones en tiempo real
 │   ├── calendar.ts            # Calendarios: filtros, agrupación, competición, cambios de horario
+│   ├── push.ts                # Notificaciones push: activar/desactivar, avisar de cambios
 │   └── utils.ts, error-*.ts
 ├── hooks/
 │   ├── use-matches.ts, use-branding.ts
@@ -781,7 +817,8 @@ src/
 └── server.ts, start.ts, router.tsx
 
 supabase/migrations/           # Esquema, RLS, triggers, funciones, seeds
-supabase/functions/            # Edge Functions (admin-provision-parents)
+supabase/functions/            # Edge Functions (admin-provision-parents, push-notifications, _shared/)
+public/                        # sw.js (service worker de notificaciones), manifest.webmanifest, icons/
 supabase/pendientes/           # Migraciones M1–M6, aplicadas a mano el 2026-12-21 (ver su README)
 ```
 

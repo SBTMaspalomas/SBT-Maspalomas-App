@@ -21,35 +21,16 @@
 // (se borra el usuario y la familia recién creada) para no dejar cuentas
 // huérfanas sin familia.
 //
-// CORS: si la variable ALLOWED_ORIGIN está definida (una o varias URLs separadas
-// por comas, p. ej. "https://app.sbtmaspalomas.es"), solo esas webs pueden
-// llamar a la función desde el navegador. Si no está definida se acepta
-// cualquier origen (la función sigue exigiendo un administrador autenticado).
+// CORS: ver ../_shared/cors.ts (variable opcional ALLOWED_ORIGIN).
 // =============================================================================
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { corsFor } from "../_shared/cors.ts";
 
 // Debe coincidir EXACTAMENTE con SYNTHETIC_EMAIL_DOMAIN en src/lib/username.ts.
 const SYNTHETIC_DOMAIN = "sbtmaspalomas.local";
 // Límite por llamada, para no agotar el tiempo máximo de la función.
 const MAX_PER_CALL = 200;
-
-const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGIN") ?? "")
-  .split(",")
-  .map((o) => o.trim())
-  .filter(Boolean);
-
-function corsFor(req: Request): Record<string, string> {
-  const origin = req.headers.get("Origin") ?? "";
-  const allow =
-    ALLOWED_ORIGINS.length === 0 ? "*" : ALLOWED_ORIGINS.includes(origin) ? origin : "null";
-  return {
-    "Access-Control-Allow-Origin": allow,
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    Vary: "Origin",
-  };
-}
 
 interface ParentInput {
   /** Un jugador (forma antigua). */

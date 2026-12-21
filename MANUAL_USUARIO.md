@@ -46,6 +46,7 @@ Está pensado para que **cualquier persona** —aunque no tenga experiencia con 
    - 6.5 [Pagar las cuotas y subir el justificante](#65-pagar-las-cuotas-y-subir-el-justificante)
    - 6.6 [Lo que ve el jugador (jornada, calendario, etc.)](#66-lo-que-ve-el-jugador)
    - 6.6-bis [Los partidos de tus hijos y los cambios de horario](#66-bis-los-partidos-de-tus-hijos-y-los-cambios-de-horario)
+   - 6.6-ter [Recibir avisos en el móvil](#66-ter-recibir-avisos-en-el-móvil)
    - 6.7 [Responder a las convocatorias](#67-responder-a-las-convocatorias)
 7. [Guía del JUGADOR SENIOR (mayor de edad)](#7-guía-del-jugador-senior-mayor-de-edad)
 8. [Guía del STAFF](#8-guía-del-staff)
@@ -367,7 +368,7 @@ Cada partido muestra el enfrentamiento en orden **Local – Visitante**, **CASA*
 
 **Para cambiar un partido (nuevo horario, otro pabellón, suspendido…):** pulsa el **lápiz** del partido, cambia lo que haga falta y pulsa **Guardar cambios**. También puedes cambiar el **estado** (Programado, Jugado, Suspendido) y quitar «Horario provisional» cuando el horario sea definitivo.
 
-> **Cuando cambias la fecha, la hora o el pabellón**, la app lo apunta sola: durante **7 días** el partido muestra **«Horario cambiado · antes: …»** con el horario anterior, y las familias ven el aviso en su inicio. Con **«Ver cambios de horario»** se ve todo el historial del partido. Por eso, si solo cambia el horario, **edita** el partido en lugar de borrarlo y crearlo de nuevo.
+> **Cuando cambias la fecha, la hora o el pabellón**, las **convocatorias** vinculadas a ese partido se cambian solas (si habías puesto una hora de quedada distinta, por ejemplo 45 minutos antes, se mantiene esa diferencia; si habías puesto otro punto de encuentro, se respeta), y las familias, jugadores y entrenadores del equipo que tengan los avisos activados reciben una **notificación en el móvil**. Además, la app lo apunta: durante **7 días** el partido muestra **«Horario cambiado · antes: …»** con el horario anterior, y las familias ven el aviso en su inicio. Con **«Ver cambios de horario»** se ve todo el historial del partido. Por eso, si solo cambia el horario, **edita** el partido en lugar de borrarlo y crearlo de nuevo.
 
 **Para borrar un partido:** pulsa la **papelera** y confirma.
 
@@ -393,7 +394,7 @@ La app prepara **sola** la jornada: muestra los partidos de **todos los equipos 
 3. Revisa la **vista previa**.
 4. Pulsa **Descargar PNG** para guardarla o **Compartir** (en el móvil) para enviarla directamente.
 
-**Cambiar el estilo de la imagen** (solo administrador): Menú **→ Configuración → «Cartel de la próxima jornada»**. Puedes cambiar el título, el nombre del club que aparece en los partidos, un pie de imagen, la tipografía, todos los colores, si la columna de equipo muestra la **categoría** (INFANTIL) o el **nombre del equipo** (INFANTIL A), y si se muestran el logo, el pabellón y el resaltado de los partidos en casa. La vista previa cambia mientras editas; pulsa **Guardar estilo** para que lo usen también los entrenadores. «Valores por defecto» vuelve al diseño original.
+**Cambiar el estilo de la imagen** (solo administrador): Menú **→ Configuración → «Cartel de la próxima jornada»**. Puedes cambiar el título, el nombre del club que aparece en los partidos, un pie de imagen, la tipografía, todos los colores, si la columna de equipo muestra la **categoría** (INFANTIL) o el **nombre del equipo** (INFANTIL A), si se muestran el logo, el pabellón y el resaltado de los partidos en casa, y si se marcan con **«CAMBIO HORARIO»** los partidos cuyo horario ha cambiado hace poco (activado por defecto). La vista previa cambia mientras editas; pulsa **Guardar estilo** para que lo usen también los entrenadores. «Valores por defecto» vuelve al diseño original.
 
 ### 4.12 Hacer convocatorias
 
@@ -605,7 +606,18 @@ En el menú **→ Calendarios** se abren ya filtrados con **«Mis hijos»**. Pue
 - Elegir **Todos los equipos** o **Elegir equipos…** para ver otros.
 - Cambiar las **fechas** (esta semana, este mes, entre dos fechas…) y **ordenar** por fecha o por equipo.
 
-La app recuerda cómo lo dejaste. Ten en cuenta que **los horarios insulares cambian a menudo**: los partidos marcados **«Horario provisional»** aún pueden cambiar, y los que han cambiado hace poco muestran **«Horario cambiado»** con el horario anterior.
+La app recuerda cómo lo dejaste. En **Próxima jornada**, los partidos que han cambiado hace poco llevan la etiqueta **HORARIO CAMBIADO**. Ten en cuenta que **los horarios insulares cambian a menudo**: los partidos marcados **«Horario provisional»** aún pueden cambiar, y los que han cambiado hace poco muestran **«Horario cambiado»** con el horario anterior.
+
+### 6.6-ter Recibir avisos en el móvil
+
+Para enterarte de los cambios de horario sin tener que entrar en la app, activa los avisos **en cada móvil** donde quieras recibirlos:
+
+1. Entra en el perfil de **Adultos Responsables** (los jugadores senior y los entrenadores, en su Inicio).
+2. En la tarjeta **«Avisos en este móvil»**, pulsa **Activar avisos** y acepta el permiso de notificaciones.
+
+**En iPhone o iPad** primero hay que instalar la app: abre la web en **Safari**, pulsa **Compartir** → **«Añadir a pantalla de inicio»**, abre la app desde ese icono nuevo y activa los avisos desde ahí (hace falta iOS 16.4 o posterior). En Android funciona directamente desde Chrome, aunque también puedes instalarla desde el menú del navegador.
+
+Cuando cambie el día, la hora o el pabellón de un partido de tus hijos, te llegará un aviso con el horario nuevo y el anterior; al tocarlo se abre la app. Si cierras sesión en ese móvil, deja de recibir los avisos de tu cuenta. Puedes desactivarlos con el botón **Desactivar** de la misma tarjeta.
 
 ### 6.7 Responder a las convocatorias
 

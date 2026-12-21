@@ -25,6 +25,7 @@ import { DorsalManager } from "@/components/club/DorsalManager";
 import { EquipmentSizes } from "@/components/club/EquipmentSizes";
 import { Calendars } from "@/components/club/Calendars";
 import { FamilyMatches } from "@/components/club/FamilyMatches";
+import { PushToggle } from "@/components/club/PushToggle";
 import { NextMatchday } from "@/components/club/NextMatchday";
 import { ClubSettings } from "@/components/club/ClubSettings";
 import { RegistrationRequests } from "@/components/club/RegistrationRequests";
@@ -677,6 +678,8 @@ function Home({ setView }: { setView: (v: View) => void }) {
       {isAdultFamilyProfile && hasChildren && (
         <FamilyMatches onOpenCalendar={() => setView("calendarios")} />
       )}
+
+      {(isAdultFamilyProfile || role === "senior" || role === "coach") && <PushToggle />}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <QuickAction

@@ -62,8 +62,24 @@ Vercel despliega automáticamente desde GitHub. No hay que configurar el preset:
 Nitro detecta Vercel y genera su formato (ver PLAN_TECNICO 2.2). Las cabeceras de
 seguridad se añaden en `src/server.ts`.
 
-La Edge Function `supabase/functions/admin-provision-parents` se despliega con la
-CLI de Supabase y usa el secreto opcional `ALLOWED_ORIGIN` (PLAN_TECNICO 5.11).
+Las Edge Functions de `supabase/functions/` se despliegan con la CLI de Supabase:
+
+- `admin-provision-parents` — usa el secreto opcional `ALLOWED_ORIGIN` (PLAN_TECNICO 5.11).
+- `push-notifications` — notificaciones al móvil de cambios de horario. Necesita
+  un par de claves VAPID, que se generan **una sola vez**:
+
+  ```bash
+  npx web-push generate-vapid-keys
+  supabase secrets set VAPID_PUBLIC_KEY=<publica> VAPID_PRIVATE_KEY=<privada> VAPID_SUBJECT=mailto:<correo-del-club>
+  supabase functions deploy push-notifications
+  ```
+
+  La clave privada solo va en los secretos de Supabase (nunca en `.env` ni en
+  Vercel). Si se cambian las claves, cada móvil tiene que volver a activar los
+  avisos. Sin claves, la app funciona igual pero no ofrece los avisos.
+
+Si se modifica `supabase/functions/_shared/`, hay que volver a desplegar las
+funciones que lo usan.
 
 ## Estructura
 
