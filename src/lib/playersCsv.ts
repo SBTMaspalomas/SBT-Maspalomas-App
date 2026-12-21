@@ -1,6 +1,8 @@
 // Utilidades para importar jugadores desde un CSV y para normalizar los
 // identificadores usados al vincular fotos por nombre de fichero.
 
+import { normalizeKey, parseCsvDate, readCsvTable } from "./csv";
+
 // Tipos de documento admitidos (deben coincidir con el CHECK de la migración
 // players_id_document_type_allowed y con DOC_TYPES de PlayerDocuments).
 export const CSV_DOC_TYPES = ["DNI", "NIE", "Pasaporte", "DNI tutor"] as const;
@@ -43,73 +45,11 @@ export const CSV_TEMPLATE = [
   "Lucía,Santana Díaz,2010-11-02,NIE,X1234567L,Cadete B,",
 ].join("\n");
 
-/** Normaliza una cadena para comparaciones robustas (sin acentos, minúsculas). */
-export function normalizeKey(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim()
-    .toLowerCase();
-}
-
 /** Nombre de fichero → identificador normalizado (sin ruta ni extensión). */
 export function fileNameToKey(fileName: string): string {
   const base = fileName.split("/").pop() ?? fileName;
   const noExt = base.replace(/\.[^.]+$/, "");
   return normalizeKey(noExt);
-}
-
-// --- Parsing de CSV --------------------------------------------------------
-
-/** Parte una línea CSV respetando comillas dobles y el separador indicado. */
-function splitLine(line: string, sep: string): string[] {
-  const out: string[] = [];
-  let cur = "";
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (inQuotes) {
-      if (ch === '"') {
-        if (line[i + 1] === '"') {
-          cur += '"';
-          i++;
-        } else {
-          inQuotes = false;
-        }
-      } else {
-        cur += ch;
-      }
-    } else if (ch === '"') {
-      inQuotes = true;
-    } else if (ch === sep) {
-      out.push(cur);
-      cur = "";
-    } else {
-      cur += ch;
-    }
-  }
-  out.push(cur);
-  return out.map((c) => c.trim());
-}
-
-/** Convierte una fecha del CSV (ISO o DD/MM/YYYY) a ISO YYYY-MM-DD, o null. */
-function parseDate(raw: string): { value: string | null; error?: string } {
-  const v = raw.trim();
-  if (!v) return { value: null };
-  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) {
-    const d = new Date(v);
-    if (Number.isNaN(d.getTime())) return { value: null, error: `Fecha inválida: "${v}"` };
-    return { value: v };
-  }
-  const m = v.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
-  if (m) {
-    const [, dd, mm, yyyy] = m;
-    const iso = `${yyyy}-${mm.padStart(2, "0")}-${dd.padStart(2, "0")}`;
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return { value: null, error: `Fecha inválida: "${v}"` };
-    return { value: iso };
-  }
-  return { value: null, error: `Formato de fecha no reconocido: "${v}" (usa AAAA-MM-DD)` };
 }
 
 // Alias aceptados por columna (normalizados) → clave canónica.
@@ -153,14 +93,9 @@ function canonicalDocType(raw: string): string | null {
  * `;`) a partir de la cabecera y admite alias de columna en español.
  */
 export function parsePlayersCsv(text: string): CsvParseResult {
-  const clean = text.replace(/^\uFEFF/, ""); // quita BOM
-  const lines = clean.split(/\r\n|\n|\r/).filter((l) => l.trim().length > 0);
-  if (lines.length === 0) return { rows: [], fatal: "El archivo está vacío" };
-
-  const headerLine = lines[0];
-  const sep = headerLine.split(";").length > headerLine.split(",").length ? ";" : ",";
-  const rawHeaders = splitLine(headerLine, sep).map((h) => normalizeKey(h));
-  const cols = rawHeaders.map((h) => HEADER_ALIASES[h] ?? h);
+  const read = readCsvTable(text, HEADER_ALIASES);
+  if (read.fatal !== null) return { rows: [], fatal: read.fatal };
+  const cols = read.table.columns;
 
   const idxName = cols.indexOf("nombre");
   const idxLastName = cols.indexOf("apellidos");
@@ -183,8 +118,7 @@ export function parsePlayersCsv(text: string): CsvParseResult {
   const idxDorsal = cols.indexOf("dorsal");
 
   const rows: ParsedPlayerRow[] = [];
-  for (let i = 1; i < lines.length; i++) {
-    const cells = splitLine(lines[i], sep);
+  for (const { line, cells } of read.table.rows) {
     const errors: string[] = [];
 
     const first_name = (cells[idxName] ?? "").trim();
@@ -195,7 +129,7 @@ export function parsePlayersCsv(text: string): CsvParseResult {
 
     let birth_date: string | null = null;
     if (idxBirth >= 0 && (cells[idxBirth] ?? "").trim()) {
-      const res = parseDate(cells[idxBirth] ?? "");
+      const res = parseCsvDate(cells[idxBirth] ?? "");
       birth_date = res.value;
       if (res.error) errors.push(res.error);
     } else {
@@ -229,7 +163,7 @@ export function parsePlayersCsv(text: string): CsvParseResult {
     }
 
     rows.push({
-      line: i + 1,
+      line,
       full_name,
       first_name,
       last_name,

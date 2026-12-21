@@ -37,10 +37,11 @@ import {
   parsePlayersCsv,
   CSV_TEMPLATE,
   CSV_DOC_TYPES,
-  normalizeKey,
   fileNameToKey,
   type ParsedPlayerRow,
 } from "@/lib/playersCsv";
+import { normalizeKey } from "@/lib/csv";
+import { downloadCsvText } from "@/lib/csvExport";
 import { readZip } from "@/lib/zip";
 
 const IMAGE_EXT = ["jpg", "jpeg", "png", "webp"];
@@ -306,15 +307,7 @@ function ManualAdd({ teams, onDone }: { teams: TeamRow[]; onDone: () => void }) 
 // ---------------------------------------------------------------------------
 
 function CsvStructureHelp({ teams }: { teams: TeamRow[] }) {
-  const downloadTemplate = () => {
-    const blob = new Blob([CSV_TEMPLATE], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "plantilla_jugadores.csv";
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const downloadTemplate = () => downloadCsvText("plantilla_jugadores.csv", CSV_TEMPLATE);
 
   return (
     <div className="space-y-3 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
