@@ -12,22 +12,31 @@
 > `supabase migration repair --status applied <versión>`, o `db push` intentaría
 > aplicarlos otra vez.
 
-## ⏳ Siguiente migración pendiente de aplicar (2026-12-21)
+## ⏳ Siguientes migraciones pendientes de aplicar (2026-12-21)
 
-`supabase/migrations/20261221120000_hijos_y_justificantes.sql` — «Añadir hijo/a»
-después del registro y justificantes de pago que no se pueden cambiar (detalle en
-`PRODUCT_SPEC.md` §8.10). **El código de la rama `claude/practical-ride-tdwsqv`
-depende de ella.**
+Detalle en `PRODUCT_SPEC.md` §8.10. **El código de la rama
+`claude/practical-ride-tdwsqv` depende de las dos.** Aplicarlas **en este orden**:
 
-- Requiere M1–M6 (ya aplicadas). Es **aditiva e idempotente**: se puede repetir.
+1. `supabase/migrations/20261221120000_hijos_y_justificantes.sql` — «Añadir
+   hijo/a» después del registro y justificantes de pago que no se pueden cambiar.
+2. `supabase/migrations/20261221130000_codigo_y_plan_cuota.sql` — código de
+   familia «Nombre.A-00» (**recalcula los códigos de todas las familias**) y tipo
+   de cuota que la familia confirma y el admin puede cambiar (sustituye a
+   `choose_single_payment`).
+
+- Requieren M1–M6 (ya aplicadas). Son **idempotentes**: se pueden repetir.
 - Se aplica igual que M1–M6: **copia de seguridad** → pegar el fichero completo
   en el **editor SQL** de Supabase → ejecutar.
-- Aplicarla **en el mismo momento** en que se publique el código: con el código
-  nuevo y sin la migración, «Añadir hijo/a» y la subida de justificantes fallan;
-  con la migración y el código antiguo, la familia no puede subir justificantes
-  (se retira la actualización directa de `payments`).
-- Si más adelante se usa `supabase db push`, marcarla como aplicada con
-  `supabase migration repair --status applied 20261221120000`.
+- Aplicarlas **en el mismo momento** en que se publique el código: con el código
+  nuevo y sin las migraciones, «Añadir hijo/a», la subida de justificantes y la
+  elección del tipo de cuota fallan; con las migraciones y el código antiguo, la
+  familia no puede subir justificantes ni pasar a pago único.
+- Publicar también la Edge Function `admin-provision-parents`
+  (`supabase functions deploy admin-provision-parents`) para que los usuarios
+  nuevos sigan el formato «Nombre.A-00».
+- Si más adelante se usa `supabase db push`, marcarlas como aplicadas con
+  `supabase migration repair --status applied 20261221120000` y
+  `supabase migration repair --status applied 20261221130000`.
 
 Lo que sigue describe cómo se aplicaron M1–M6, como referencia.
 

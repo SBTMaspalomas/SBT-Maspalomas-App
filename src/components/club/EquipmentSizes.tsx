@@ -56,16 +56,17 @@ const SIZE_OPTIONS = [
   "Única",
 ];
 
-// La equipación reversible es común a todos; el resto sólo para equipos que viajan.
-const BASE_FIELDS: { field: SizeField; label: string }[] = [
-  { field: "reversible_size", label: "Talla" },
-];
+// Una única talla general para todo (columna reversible_size). Los equipos que
+// viajan pueden consultar y cambiar aparte la talla de su ropa de viaje; si se
+// deja vacía, se usa la talla general.
 const TRAVEL_FIELDS: { field: SizeField; label: string }[] = [
   { field: "tracksuit_size", label: "Chándal" },
   { field: "polo_size", label: "Polo de paseo" },
   { field: "hoodie_size", label: "Sudadera" },
   { field: "backpack_size", label: "Mochila reglamentaria" },
 ];
+// Radix Select no admite "" como valor: esta opción vuelve a «igual que la general».
+const SAME_AS_GENERAL = "__general__";
 const EMPTY_DRAFT: Draft = {
   reversible_size: "",
   tracksuit_size: "",
@@ -148,13 +149,13 @@ export function EquipmentSizes({ playerId }: { playerId?: string } = {}) {
   const save = async (pid: string) => {
     const draft = drafts[pid] ?? EMPTY_DRAFT;
     const travels = travelsByPlayer[pid];
-    // Sólo se persisten los campos aplicables al nivel del equipo.
+    // La ropa de viaje solo se envía si el equipo viaja; si no, se conserva lo
+    // que hubiera guardado (el upsert solo actualiza las columnas enviadas).
     const payload: Partial<Record<SizeField, string | null>> = {
       reversible_size: draft.reversible_size || null,
-      tracksuit_size: travels ? draft.tracksuit_size || null : null,
-      polo_size: travels ? draft.polo_size || null : null,
-      hoodie_size: travels ? draft.hoodie_size || null : null,
-      backpack_size: travels ? draft.backpack_size || null : null,
+      ...(travels
+        ? Object.fromEntries(TRAVEL_FIELDS.map(({ field }) => [field, draft[field] || null]))
+        : {}),
     };
     setSavingId(pid);
     const { error } = await supabase
@@ -162,10 +163,10 @@ export function EquipmentSizes({ playerId }: { playerId?: string } = {}) {
       .upsert({ player_id: pid, ...payload }, { onConflict: "player_id" });
     setSavingId(null);
     if (error) {
-      toast.error("No se pudieron guardar las tallas");
+      toast.error("No se pudo guardar la talla");
       return;
     }
-    toast.success("Tallas guardadas");
+    toast.success("Talla guardada");
   };
 
   if (loading) {
@@ -190,13 +191,13 @@ export function EquipmentSizes({ playerId }: { playerId?: string } = {}) {
       <div>
         <h2 className="text-lg font-bold">Talla equipación</h2>
         <p className="text-sm text-muted-foreground">
-          Indica las tallas de cada jugador. Los equipos que viajan añaden el pack completo de ropa.
+          Indica una talla general para cada jugador. En los equipos que viajan puedes consultar y
+          cambiar aparte la talla de la ropa de viaje; si la dejas vacía, se usa la general.
         </p>
       </div>
 
       {players.map((player) => {
         const travels = travelsByPlayer[player.id];
-        const fields = travels ? [...BASE_FIELDS, ...TRAVEL_FIELDS] : BASE_FIELDS;
         const draft = drafts[player.id] ?? EMPTY_DRAFT;
         return (
           <Card key={player.id}>
@@ -212,30 +213,66 @@ export function EquipmentSizes({ playerId }: { playerId?: string } = {}) {
               )}
             </CardHeader>
             <CardContent className="space-y-3">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {fields.map(({ field, label }) => (
-                  <div key={field}>
-                    <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                      {label}
-                    </label>
-                    <Select
-                      value={draft[field] || undefined}
-                      onValueChange={(v) => setDraftField(player.id, field, v)}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Selecciona talla" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {SIZE_OPTIONS.map((s) => (
-                          <SelectItem key={s} value={s}>
-                            {s}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                ))}
+              <div className="sm:w-1/2">
+                <label
+                  htmlFor={`size-${player.id}`}
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
+                  Talla
+                </label>
+                <Select
+                  value={draft.reversible_size || undefined}
+                  onValueChange={(v) => setDraftField(player.id, "reversible_size", v)}
+                >
+                  <SelectTrigger id={`size-${player.id}`}>
+                    <SelectValue placeholder="Selecciona talla" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SIZE_OPTIONS.map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {s}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
+              {travels && (
+                <div className="space-y-2 rounded-md border border-border p-3">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    Ropa de viaje (opcional, solo si es distinta de la talla general)
+                  </p>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {TRAVEL_FIELDS.map(({ field, label }) => (
+                      <div key={field}>
+                        <label
+                          htmlFor={`${field}-${player.id}`}
+                          className="mb-1 block text-xs font-medium text-muted-foreground"
+                        >
+                          {label}
+                        </label>
+                        <Select
+                          value={draft[field] || SAME_AS_GENERAL}
+                          onValueChange={(v) =>
+                            setDraftField(player.id, field, v === SAME_AS_GENERAL ? "" : v)
+                          }
+                        >
+                          <SelectTrigger id={`${field}-${player.id}`}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value={SAME_AS_GENERAL}>Igual que la general</SelectItem>
+                            {SIZE_OPTIONS.map((s) => (
+                              <SelectItem key={s} value={s}>
+                                {s}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="flex justify-end">
                 <Button size="sm" disabled={savingId === player.id} onClick={() => save(player.id)}>
                   {savingId === player.id ? "Guardando…" : "Guardar talla"}

@@ -113,13 +113,13 @@ Es un **código de 4 números** que protege el perfil de los adultos dentro de u
 
 ### 2.4 El identificador (código) de cuenta
 
-Cada familia tiene un **código único** que la identifica. Se forma con el **nombre del hijo/a mayor**, un punto, la **inicial de su apellido**, un guion y las **dos últimas cifras de su año de nacimiento**: «Luis Pérez Rosales», nacido en 2010, da **`Luis.P-10`**. Si ya existe, se le añade un número (`Luis.P-10-2`). Aparece en la cabecera y sirve de referencia cuando hablas con el club. Se genera solo; no hay que inventarlo.
+Cada familia tiene un **código único** que la identifica, con el formato **«Nombre.A-00»**. Se forma con el **nombre del hijo/a mayor** (la inicial en mayúscula y el resto en minúsculas, sin acentos), un punto, la **inicial de su apellido en mayúscula**, un guion y las **dos últimas cifras de su año de nacimiento**: «Luis Pérez Rosales», nacido en 2010, da **`Luis.P-10`**. Si ya existe, se le añade un número (`Luis.P-10-2`). Aparece en la cabecera y sirve de referencia cuando hablas con el club. Se genera solo; no hay que inventarlo.
 
 ### 2.5 Categorías y equipos "que viajan"
 
 - Los equipos tienen una **categoría** (por ejemplo U12, U14, Senior…). La categoría influye en la cuota y en algunos chats.
 - Los equipos **U12** (los más pequeños) **no tienen chat de equipo**: su comunicación va por el **chat de familias**, con los adultos.
-- Un equipo puede marcarse como **"equipo que viaja"**. Eso hace que a esos jugadores se les pida el **pack completo de tallas** (equipación, chándal, polo, sudadera, mochila), en vez de solo la camiseta reversible.
+- Un equipo puede marcarse como **"equipo que viaja"**. Además de la talla general, sus jugadores pueden indicar aparte la talla de la **ropa de viaje** (chándal, polo, sudadera y mochila).
 
 ---
 
@@ -130,7 +130,7 @@ Abre la dirección web del club en el navegador. Verás la pantalla de acceso co
 ### 3.1 Si ya tienes cuenta: **Entrar**
 
 1. En la pestaña **"Entrar"**, escribe tu **email o tu nombre de usuario** en el primer campo.
-   - Si el club te dio un **nombre de usuario** (por ejemplo `perez.lucia`), escríbelo tal cual, sin nada más.
+   - Si el club te dio un **nombre de usuario** (por ejemplo `Lucia.P-12`), escríbelo tal cual, sin nada más. Da igual que uses mayúsculas o minúsculas.
    - Si te registraste con tu **correo**, escribe el correo.
 2. Escribe tu **contraseña**. Puedes pulsar el icono del ojo 👁 para ver lo que escribes.
 3. Pulsa **"Entrar"**.
@@ -241,7 +241,7 @@ Menú **→ Cuentas de familias**. Sirve para **generar el usuario y la contrase
 2. Marca las casillas de los jugadores para los que quieras crear cuenta (o usa **"Seleccionar todos"**).
    - **Hermanos:** si varios jugadores ya están en la misma familia, se crea **una sola cuenta** para todos. Si son hermanos pero aún no tienen familia, marca **«Los seleccionados "Sin familia" son hermanos»** para que compartan cuenta.
 3. Pulsa **"Generar N cuenta(s)"**.
-4. La app crea, para cada uno, un **nombre de usuario** y una **contraseña temporal**, y te los muestra en pantalla.
+4. La app crea, para cada uno, un **nombre de usuario** y una **contraseña temporal**, y te los muestra en pantalla. El usuario sigue el mismo formato que el código de familia, **«Nombre.A-00»**, a partir del hijo/a mayor (por ejemplo `Luis.P-10`; si ya existe, `Luis.P-10-2`).
 
 **Cómo entregar las credenciales:**
 - Abajo, en **"Credenciales pendientes de entrega"**, tienes la lista completa.
@@ -323,6 +323,8 @@ En la parte de configuración puedes **editar los importes y las fechas límite*
 - **Tres plazos** (septiembre, noviembre y febrero): es lo que se emite por defecto.
 - **Pago único**: la familia puede elegirlo ella misma **antes de que venza el primer plazo**, y sus tres plazos se sustituyen por uno.
 
+La familia **elige y confirma** el tipo de cuota de cada hijo/a; una vez confirmado, ya no lo puede cambiar. **Tú sí puedes cambiarlo en cualquier momento** (apartado b).
+
 Los valores iniciales de referencia (editables) son:
 
 | | Senior | Federado | Escuela |
@@ -342,6 +344,7 @@ Pulsa **«Emitir cuotas de temporada»**, elige la **temporada** (por ejemplo 20
 - Verás **estadísticas** (total / pendientes / pagados / rechazados) y el **dinero** total y ya cobrado.
 - La lista muestra cada pago con su jugador y equipo.
 - Puedes **filtrar** por temporada, estado (incluido **«Justificante en revisión»**: pagos con comprobante subido que esperan tu revisión), equipo o nombre, y **exportar a Excel** (CSV) lo que estés viendo.
+- Al abrir una cuota de temporada ves su **tipo de cuota** (tres pagos o pago único) y si la familia ya lo ha confirmado. Con **«Cambiar a pago único»** o **«Cambiar a tres pagos»** lo cambias cuando quieras: se rehacen las cuotas pendientes y **se respeta lo ya pagado** (al pasar a pago único se descuenta). No se puede pasar a tres pagos si el pago único ya está pagado, ni cambiarlo mientras haya un justificante por revisar: primero valídalo o recházalo.
 - Al abrir un pago, ves **todos los justificantes** que ha subido la familia (del primero al último; ninguno se puede borrar ni sustituir) y puedes marcar el pago como **pagado**, **pendiente** o **rechazado**. Si lo **rechazas**, la familia podrá subir un justificante nuevo.
 
 ### 4.11 Crear partidos y el calendario
@@ -526,9 +529,9 @@ Está al final de **Mi documentación** (dentro del perfil de adultos).
 
 Menú **→ Talla equipación**.
 
-- Rellena las tallas de cada hijo/a.
-- Si su equipo **viaja**, se te pedirá el **pack completo** (equipación reversible, chándal, polo, sudadera y mochila). Si solo juega liga local, se te pedirá **solo la equipación reversible**.
-- Guarda. Puedes volver a editarlas cuando quieras.
+- Elige una **talla** general para cada hijo/a y pulsa **«Guardar talla»**.
+- Si su equipo **viaja**, debajo verás la **ropa de viaje** (chándal, polo, sudadera y mochila). Solo hace falta cambiarla si alguna prenda es de otra talla; si la dejas en «Igual que la general», se usa la talla general.
+- Puedes consultarla y cambiarla cuando quieras.
 
 ### 6.5 Pagar las cuotas y subir el justificante
 
@@ -537,7 +540,8 @@ Menú **→ Cuotas y pagos** (dentro del perfil de adultos).
 - La tarjeta **«Cómo pagar»** muestra el **IBAN** (con botón para copiarlo), el **Bizum**, el **concepto** que debes poner y el titular.
 - La tarjeta **"Cuota anual"** muestra los importes y fechas límite que corresponden a tus hijos (según su equipo).
 - Los pagos aparecen **agrupados por hijo y temporada**.
-- **¿Prefieres pagar de una vez?** Antes de que venza el primer plazo, pulsa **«Cambiar a pago único»**: los tres plazos se sustituyen por un único pago.
+- **Elige el tipo de cuota.** Para cada hijo/a y temporada, primero aparece **«Elige el tipo de cuota»** con dos opciones: **Tres pagos** o **Pago único** (este solo antes de que venza el primer plazo). Al elegir una, debajo ves el **Importe pendiente (provisional)**. Pulsa **«Confirmar cuota»** y acepta el aviso: a partir de ahí el importe es definitivo y **ya no lo puedes cambiar tú**; si lo necesitas, pídeselo al club.
+- Hasta que no confirmes el tipo de cuota no aparecen las cuotas para pagar ni se puede subir el justificante.
 - Verás un resumen con el **Importe pendiente** y el **Importe total** (con lo que ya has pagado).
 - Por cada cuota pendiente, puedes **subir el justificante** del pago (una foto o PDF del abono bancario). Una vez subido, aparece como **«Justificante en revisión»** hasta que el club lo confirme.
 - **Los justificantes no se pueden cambiar ni borrar**: cada uno queda guardado en la cuota («Justificante 1», «Justificante 2»…) y puedes verlos cuando quieras. Solo si el club **rechaza** un justificante podrás **subir uno nuevo**; el anterior seguirá visible, marcado como «sustituido».
