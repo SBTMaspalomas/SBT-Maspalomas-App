@@ -44,7 +44,12 @@ const AUTH_MESSAGES: Record<string, string> = {
   email_exists: "Ya existe una cuenta con ese correo. Prueba a iniciar sesión",
   weak_password: "La contraseña es demasiado débil: usa al menos 8 caracteres",
   same_password: "La nueva contraseña debe ser distinta de la anterior",
-  over_email_send_rate_limit: "Demasiados intentos. Espera unos minutos y vuelve a probar",
+  // Límite de correos de TODO el proyecto (no de este usuario): esperar unos
+  // minutos no suele bastar y el club puede tener que revisar el servidor SMTP.
+  over_email_send_rate_limit:
+    "Ahora mismo no podemos enviar el correo. Prueba dentro de una hora o avisa al club",
+  // Sin SMTP propio, Supabase solo envía a los miembros del equipo del proyecto.
+  email_address_not_authorized: "No podemos enviar correos a esa dirección. Avisa al club",
   over_request_rate_limit: "Demasiados intentos. Espera unos minutos y vuelve a probar",
   session_not_found: "La sesión ha caducado. Vuelve a abrir el enlace o inicia sesión",
   validation_failed: "Revisa los datos introducidos",

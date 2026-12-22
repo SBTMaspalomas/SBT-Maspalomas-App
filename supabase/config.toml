@@ -5,6 +5,10 @@ project_id = "kiifznmcpyvalupdtnrq"
 [functions.admin-provision-parents]
 verify_jwt = true
 
+# Alta individual de usuarios por el admin (misma doble comprobación).
+[functions.admin-create-user]
+verify_jwt = true
+
 # Notificaciones push de cambios de horario. verify_jwt rechaza llamadas
 # anónimas; la función además comprueba que el llamante es admin o entrenador
 # del equipo antes de avisar.

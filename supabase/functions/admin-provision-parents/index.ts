@@ -24,11 +24,16 @@
 // CORS: ver ../_shared/cors.ts (variable opcional ALLOWED_ORIGIN).
 // =============================================================================
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsFor } from "../_shared/cors.ts";
+import {
+  HttpError,
+  randomPassword,
+  requireAdmin,
+  syntheticEmail,
+  uniqueUsername,
+  usernameRoot,
+} from "../_shared/accounts.ts";
 
-// Debe coincidir EXACTAMENTE con SYNTHETIC_EMAIL_DOMAIN en src/lib/username.ts.
-const SYNTHETIC_DOMAIN = "sbtmaspalomas.local";
 // Límite por llamada, para no agotar el tiempo máximo de la función.
 const MAX_PER_CALL = 200;
 
@@ -40,54 +45,6 @@ interface ParentInput {
   childName?: string;
   fullName?: string;
   familyId?: string;
-}
-
-// Palabra en ASCII (sin acentos ni símbolos) para el nombre de usuario.
-function asciiWord(input: string): string {
-  return (input || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^A-Za-z0-9]/g, "");
-}
-
-// Usuario con el formato del club «Nombre.A-AA» (el mismo que el código de
-// familia de compute_family_reference_code): primer nombre con la inicial en
-// mayúscula y el resto en minúsculas, inicial del primer apellido en mayúscula
-// y, si se conoce, el año de nacimiento con dos cifras.
-function usernameRoot(firstName: string, lastName: string, birthDate?: string | null): string {
-  const first = asciiWord(firstName.trim().split(/\s+/)[0] ?? "");
-  const name = first ? first[0].toUpperCase() + first.slice(1).toLowerCase() : "Familia";
-  const initial = asciiWord(lastName.trim())[0]?.toUpperCase() ?? "X";
-  const year = birthDate && /^\d{4}-/.test(birthDate) ? `-${birthDate.slice(2, 4)}` : "";
-  return `${name}.${initial}${year}`;
-}
-
-function randomPassword(len = 12): string {
-  // Sin caracteres ambiguos (0/O, 1/l/I) para que sea fácil de dictar.
-  const chars = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
-  const bytes = new Uint8Array(len);
-  crypto.getRandomValues(bytes);
-  let out = "";
-  for (let i = 0; i < len; i++) out += chars[bytes[i] % chars.length];
-  return out;
-}
-
-// deno-lint-ignore no-explicit-any
-async function uniqueUsername(admin: any, root: string): Promise<string> {
-  // La unicidad no distingue mayúsculas (índice lower(username)); `root` solo
-  // lleva letras, cifras, «.» y «-», así que ilike compara sin comodines.
-  for (let attempt = 0; attempt < 50; attempt++) {
-    const candidate = attempt === 0 ? root : `${root}-${attempt + 1}`;
-    const { data, error } = await admin
-      .from("profiles")
-      .select("id")
-      .ilike("username", candidate)
-      .maybeSingle();
-    if (error) throw error;
-    if (!data) return candidate;
-  }
-  // Colisión extrema: sufijo aleatorio.
-  return `${root}-${Math.floor(1000 + Math.random() * 9000)}`;
 }
 
 Deno.serve(async (req) => {
@@ -102,31 +59,8 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Método no permitido" }, 405);
 
   try {
-    const url = Deno.env.get("SUPABASE_URL")!;
-    const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-
-    // 1. Identificar al llamante desde su JWT.
-    const authHeader = req.headers.get("Authorization") ?? "";
-    if (!authHeader) return json({ error: "No autenticado" }, 401);
-    const caller = createClient(url, anon, {
-      global: { headers: { Authorization: authHeader } },
-      auth: { persistSession: false },
-    });
-    const { data: userData, error: userErr } = await caller.auth.getUser();
-    if (userErr || !userData.user) return json({ error: "No autenticado" }, 401);
-    const callerId = userData.user.id;
-
-    // 2. Cliente service_role (bypass RLS) + autorización de admin.
-    const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
-    const { data: roleRow, error: roleErr } = await admin
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", callerId)
-      .eq("role", "admin")
-      .maybeSingle();
-    if (roleErr) return json({ error: "Error comprobando permisos" }, 500);
-    if (!roleRow) return json({ error: "Solo administradores" }, 403);
+    // 1-2. Solo administradores; cliente service_role (bypass RLS).
+    const { admin, callerId } = await requireAdmin(req);
 
     // 3. Entrada.
     const body = await req.json().catch(() => ({}));
@@ -214,8 +148,7 @@ Deno.serve(async (req) => {
 
         const username = await uniqueUsername(admin, root);
         const tempPassword = randomPassword(12);
-        // El login (src/lib/username.ts) pasa el usuario a minúsculas.
-        const email = `${username.toLowerCase()}@${SYNTHETIC_DOMAIN}`;
+        const email = syntheticEmail(username);
 
         // 4a. Crear el usuario de Auth (auto-confirmado, sin envío de correo).
         const { data: createdUser, error: cErr } = await admin.auth.admin.createUser({
@@ -312,6 +245,7 @@ Deno.serve(async (req) => {
 
     return json({ created, failed }, 200);
   } catch (e) {
+    if (e instanceof HttpError) return json({ error: e.message }, e.status);
     return json({ error: e instanceof Error ? e.message : String(e) }, 500);
   }
 });

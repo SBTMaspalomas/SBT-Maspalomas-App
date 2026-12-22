@@ -128,7 +128,7 @@ const NAV: { id: View; label: string; icon: typeof LayoutDashboard; roles: MenuR
   },
   { id: "miembros", label: "Miembros", icon: Users2, roles: ["admin"] },
   { id: "solicitudes", label: "Solicitudes", icon: Inbox, roles: ["admin"] },
-  { id: "cuentas", label: "Cuentas de familias", icon: KeyRound, roles: ["admin"] },
+  { id: "cuentas", label: "Cuentas de acceso", icon: KeyRound, roles: ["admin"] },
   { id: "fichas", label: "Fichas jugadores", icon: IdCard, roles: ["admin"] },
   { id: "equipos", label: "Equipos", icon: Zap, roles: ["admin"] },
   { id: "convocatorias", label: "Convocatorias", icon: ClipboardCheck, roles: ["admin", "coach"] },
