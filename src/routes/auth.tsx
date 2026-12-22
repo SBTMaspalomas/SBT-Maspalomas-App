@@ -87,7 +87,7 @@ function AuthPage() {
   const onSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
@@ -97,11 +97,19 @@ function AuthPage() {
     });
     setLoading(false);
     if (error) return toast.error(authMessage(error, "No se pudo crear la cuenta"));
-    toast.success("Cuenta creada. Iniciando sesión...");
-    // auto-confirm is on → session is active
-    const { data } = await supabase.auth.getSession();
-    if (data.session) navigate({ to: "/" });
-    else setMode("login");
+    if (data.session) {
+      toast.success("Cuenta creada. Iniciando sesión...");
+      navigate({ to: "/" });
+      return;
+    }
+    // Con «Confirm email» activado no hay sesión hasta abrir el enlace. Supabase
+    // responde igual si el correo ya estaba registrado, así que el texto cubre
+    // ambos casos sin afirmar cuál es.
+    toast.success(
+      "Revisa tu correo y abre el enlace para activar la cuenta. Si ya tenías una, inicia sesión.",
+      { duration: 10000 },
+    );
+    setMode("login");
   };
 
   const onForgot = async (e: React.FormEvent) => {

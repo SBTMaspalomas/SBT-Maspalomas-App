@@ -142,7 +142,9 @@ Abre la dirección web del club en el navegador. Verás la pantalla de acceso co
 
 1. Pulsa la pestaña **"Registrarse"**.
 2. Escribe tu **nombre completo**, tu **email** y una **contraseña** (mínimo 8 caracteres).
-3. Pulsa **"Crear cuenta"**. Entrarás automáticamente.
+3. Pulsa **"Crear cuenta"**. Te llegará un **correo de confirmación**: abre su enlace para activar la cuenta (mira también en spam).
+
+> Si aparece «Ahora mismo no podemos enviar el correo», prueba dentro de una hora o avisa al club: no es un problema de tus datos.
 
 > El registro público siempre crea una cuenta de **Padre / Tutor**. Después, la app te pedirá completar el **registro federativo** (apartado 6.1) antes de dejarte usar el panel.
 

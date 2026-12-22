@@ -398,6 +398,10 @@ En este orden:
 9. ☐ Configurar en la app los datos de pago del club y el logo.
 10. ☐ Revisar la consola durante una semana y activar la CSP estricta.
 11. ☐ Activar el login con Google en Supabase (ver «Salida de Lovable»).
+12. ☐ **Configurar un servidor SMTP propio en Supabase** (Authentication → Emails
+    → SMTP Settings). Sin él, el registro con email y «¿Olvidaste tu
+    contraseña?» fallan: el correo incluido solo envía unos 2 mensajes por hora
+    y solo a miembros del equipo del proyecto.
 
 ---
 
