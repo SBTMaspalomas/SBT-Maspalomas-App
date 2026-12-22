@@ -64,6 +64,8 @@ seguridad se añaden en `src/server.ts`.
 
 Las Edge Functions de `supabase/functions/` se despliegan con la CLI de Supabase:
 
+- `admin-create-user` — alta individual de usuarios desde «Cuentas de acceso»:
+  `supabase functions deploy admin-create-user`. Mismo secreto opcional.
 - `admin-provision-parents` — usa el secreto opcional `ALLOWED_ORIGIN` (PLAN_TECNICO 5.11).
 - `push-notifications` — notificaciones al móvil de cambios de horario. Necesita
   un par de claves VAPID, que se generan **una sola vez**:

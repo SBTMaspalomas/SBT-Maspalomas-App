@@ -96,7 +96,8 @@ detalle, en [`PLAN_TECNICO.md`](./PLAN_TECNICO.md) (sección 5).
   jugadores que están en varios equipos. La fecha de «hoy» es la de Canarias.
 - **Miembros.** No se puede quitar uno mismo el rol de administrador ni dejar
   al club sin ningún administrador. Botón para restablecer el PIN de una familia.
-- **Cuentas de familias.** Se puede crear **una sola cuenta para varios
+- **Cuentas de acceso** (antes «Cuentas de familias»). El club puede crear un
+  usuario de cualquier rol con su contraseña temporal. Además, se puede crear **una sola cuenta para varios
   hermanos**. Si algo falla al crear una cuenta, se deshace sola (no quedan
   cuentas a medias). Las contraseñas temporales caducan a los 14 días y hay un
   botón para borrar las caducadas.
@@ -251,7 +252,7 @@ Cada ficha sigue el mismo formato:
 - **Pendiente de configurar en Supabase:** que sea obligatorio **confirmar el
   correo** (paso 5.9 del plan técnico).
 - **Alternativa:** registro solo por invitación (el club crea todas las
-  cuentas desde «Cuentas de familias»). 🟡
+  cuentas desde «Cuentas de acceso»). 🟡
 
 ### D3 · Qué documentos se piden
 
@@ -402,6 +403,8 @@ En este orden:
     → SMTP Settings). Sin él, el registro con email y «¿Olvidaste tu
     contraseña?» fallan: el correo incluido solo envía unos 2 mensajes por hora
     y solo a miembros del equipo del proyecto.
+13. ☐ Publicar la función `admin-create-user` en Supabase (README, «Despliegue»):
+    hasta entonces «Crear un usuario» no funciona.
 
 ---
 

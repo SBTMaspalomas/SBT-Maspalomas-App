@@ -171,7 +171,7 @@ Arriba a la derecha hay dos botones:
 
 ## 4. Guía del ADMINISTRADOR (gestión completa del club)
 
-El administrador tiene acceso a **todo**. En el menú de la izquierda verás estas secciones: Inicio, Cartelera, Calendarios, Próxima jornada, Registro federativo, Miembros, Cuentas de familias, Fichas jugadores, Equipos, Convocatorias, Dorsales, Validación docs., Cuotas y pagos, Chats y Configuración.
+El administrador tiene acceso a **todo**. En el menú de la izquierda verás estas secciones: Inicio, Cartelera, Calendarios, Próxima jornada, Registro federativo, Miembros, Cuentas de acceso, Fichas jugadores, Equipos, Convocatorias, Dorsales, Validación docs., Cuotas y pagos, Chats y Configuración.
 
 > **Orden recomendado para arrancar un club desde cero:**
 > 1. Crea los **equipos** (4.2).
@@ -238,9 +238,22 @@ Un CSV es una lista en formato de tabla que puedes preparar en Excel o Google Sh
 
 Cada foto debe ser JPG, PNG o WebP y pesar menos de 5 MB.
 
-### 4.4 Crear las cuentas de las familias
+### 4.4 Crear cuentas de acceso
 
-Menú **→ Cuentas de familias**. Sirve para **generar el usuario y la contraseña** de los padres/tutores, normalmente **después** de haber importado los jugadores (4.3). Así las familias pueden entrar sin tener que registrarse ellas.
+Menú **→ Cuentas de acceso**. Tiene dos formas de crear cuentas, y ninguna envía correos: tú entregas el acceso.
+
+#### a) Crear un usuario suelto (entrenador, staff, familia…)
+
+1. En **«Crear un usuario»**, escribe **nombre** y **apellidos** y elige el **rol**.
+2. **Usuario o correo** *(opcional)*: escribe un usuario (por ejemplo `Laura.Coach`) o el correo de la persona. Si lo dejas vacío, se genera solo. Con su correo real podrá usar «¿Olvidaste tu contraseña?»; con un usuario del club, no.
+3. **Contraseña temporal** *(opcional)*: mínimo 8 caracteres. Si la dejas vacía, se genera sola.
+4. Pulsa **«Crear usuario»** y entrégale los datos con **«Copiar»**. Al entrar por primera vez tendrá que cambiar la contraseña.
+
+Si es un **entrenador**, asígnale después sus equipos en **Miembros** (4.5).
+
+#### b) Generar las cuentas de las familias por equipo
+
+Sirve para **generar el usuario y la contraseña** de los padres/tutores, normalmente **después** de haber importado los jugadores (4.3). Así las familias pueden entrar sin tener que registrarse ellas.
 
 1. Elige un **equipo** en el desplegable. Verás la lista de jugadores de ese equipo **que todavía no tienen una familia con acceso**.
 2. Marca las casillas de los jugadores para los que quieras crear cuenta (o usa **"Seleccionar todos"**).

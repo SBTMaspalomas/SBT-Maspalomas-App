@@ -14,6 +14,8 @@ import {
 import { toast } from "sonner";
 import { userMessage } from "@/lib/errors";
 import { downloadCsv } from "@/lib/csvExport";
+import { copyText } from "@/lib/clipboard";
+import { CreateUserCard } from "@/components/club/CreateUserCard";
 import {
   Users2,
   KeyRound,
@@ -57,15 +59,6 @@ interface CreatedResult {
   tempPassword: string;
 }
 
-async function copy(text: string, label = "Copiado") {
-  try {
-    await navigator.clipboard.writeText(text);
-    toast.success(label);
-  } catch {
-    toast.error("No se pudo copiar");
-  }
-}
-
 /** Una cuenta a crear: uno o varios jugadores (hermanos) con un mismo tutor. */
 interface ParentRequest {
   playerIds: string[];
@@ -82,7 +75,8 @@ function joinNames(names: string[]): string {
 const isExpired = (c: CredentialRow) => new Date(c.expires_at).getTime() < Date.now();
 
 /**
- * Provisión de cuentas de familias (padres/tutores) por el admin. Tras importar
+ * Cuentas de acceso creadas por el admin: alta individual de cualquier rol
+ * (`CreateUserCard`) y provisión de familias por equipo. En esta, tras importar
  * los jugadores por CSV, el admin elige un equipo, selecciona los jugadores sin
  * cuenta y genera de golpe usuario + contraseña temporal para cada tutor. Las
  * credenciales quedan guardadas y se pueden copiar o exportar a CSV.
@@ -251,8 +245,8 @@ export function FamilyProvisioning() {
       return;
     }
     downloadCsv(
-      "credenciales_familias.csv",
-      ["Jugador(es)", "Usuario", "Contraseña temporal", "Caduca"],
+      "credenciales.csv",
+      ["Jugador(es) o persona", "Usuario", "Contraseña temporal", "Caduca"],
       pending.map((c) => [
         c.child_name ?? "",
         c.username,
@@ -278,21 +272,29 @@ export function FamilyProvisioning() {
     const text = pending
       .map((c) => `${c.child_name ?? ""} · usuario: ${c.username} · contraseña: ${c.temp_password}`)
       .join("\n");
-    copy(text, `${pending.length} credenciales copiadas`);
+    copyText(text, `${pending.length} credenciales copiadas`);
   };
 
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-bold">Cuentas de familias</h2>
+        <h2 className="text-lg font-bold">Cuentas de acceso</h2>
         <p className="text-sm text-muted-foreground">
-          Genera usuarios y contraseñas temporales para los padres/tutores. Entrégaselas para que
-          entren, cambien la contraseña y completen su registro familiar.
+          Crea usuarios y contraseñas temporales sin depender del registro público ni del correo.
+          Entrégaselas a cada persona: al entrar por primera vez elegirá su propia contraseña.
         </p>
       </div>
 
+      <CreateUserCard onCreated={load} />
+
       {/* Generación por equipo */}
       <Card className="p-4 space-y-4">
+        <div>
+          <h3 className="font-semibold">Generar por equipo (familias)</h3>
+          <p className="text-xs text-muted-foreground">
+            Una cuenta para el padre, madre o tutor de cada jugador, ya vinculada a su familia.
+          </p>
+        </div>
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-1">
             <label className="text-xs font-medium text-muted-foreground">Equipo</label>
@@ -414,7 +416,7 @@ export function FamilyProvisioning() {
                           variant="ghost"
                           size="sm"
                           onClick={() =>
-                            copy(`usuario: ${c.username}\ncontraseña: ${c.tempPassword}`)
+                            copyText(`usuario: ${c.username}\ncontraseña: ${c.tempPassword}`)
                           }
                         >
                           <Copy className="h-3.5 w-3.5" />
@@ -439,7 +441,7 @@ export function FamilyProvisioning() {
               {pending.length}
             </Badge>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={copyAll} disabled={pending.length === 0}>
               <Copy className="mr-2 h-4 w-4" /> Copiar todo
             </Button>
@@ -458,7 +460,7 @@ export function FamilyProvisioning() {
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
-          La contraseña temporal desaparece automáticamente en cuanto el tutor la cambia en su
+          La contraseña temporal desaparece automáticamente en cuanto la persona la cambia en su
           primer acceso, y caduca a los 14 días si no se usa. Entrégalas cuanto antes y no las
           conserves fuera de aquí.
         </p>
@@ -470,7 +472,7 @@ export function FamilyProvisioning() {
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-surface">
                 <tr className="text-left text-muted-foreground">
-                  <th className="p-2 font-medium">Jugador</th>
+                  <th className="p-2 font-medium">Jugador o persona</th>
                   <th className="p-2 font-medium">Usuario</th>
                   <th className="p-2 font-medium">Contraseña temporal</th>
                   <th className="p-2 font-medium">Estado</th>
@@ -508,7 +510,7 @@ export function FamilyProvisioning() {
                             variant="ghost"
                             size="sm"
                             onClick={() =>
-                              copy(`usuario: ${c.username}\ncontraseña: ${c.temp_password}`)
+                              copyText(`usuario: ${c.username}\ncontraseña: ${c.temp_password}`)
                             }
                           >
                             <Copy className="h-3.5 w-3.5" />

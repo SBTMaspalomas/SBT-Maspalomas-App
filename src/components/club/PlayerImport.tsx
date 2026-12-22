@@ -391,7 +391,7 @@ function CsvStructureHelp({ teams }: { teams: TeamRow[] }) {
       </Button>
       <p className="text-xs text-muted-foreground">
         Tras importar los jugadores, ve a{" "}
-        <span className="font-semibold text-foreground">Cuentas de familias</span> para generar en
+        <span className="font-semibold text-foreground">Cuentas de acceso</span> para generar en
         bloque los usuarios y contraseñas temporales de sus padres/tutores.
       </p>
     </div>
